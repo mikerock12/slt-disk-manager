@@ -41,7 +41,7 @@ public record FormatOptions(string TableType, string FileSystem, string Label = 
 public record ApprovalRequest(string Challenge);
 public record PlanRequest(string Kind, string DeviceId, string DiskFingerprint, string? ImageId, bool Consent, FileRequest? File = null, [property:JsonPropertyName("clone")] CloneOptions? CloneOptions = null, DeploymentOptions? Deployment = null, RescueBootRequest? RescueBoot = null, FormatOptions? Format = null);
 public record JobPlan(string Id, string Kind, string DeviceId, string DiskFingerprint, string DiskPath,
-    long DiskSizeBytes, int LogicalSectorBytes, string ImageId, string Challenge, DateTimeOffset ExpiresAtUtc, bool Consent, FileRequest? File = null, [property:JsonPropertyName("clone")] CloneOptions? CloneOptions = null, DeploymentOptions? Deployment = null, string? StreamId = null, RescueBootOptions? RescueBoot = null, FormatOptions? Format = null);
+    long DiskSizeBytes, int LogicalSectorBytes, string ImageId, string Challenge, DateTimeOffset ExpiresAtUtc, bool Consent, FileRequest? File = null, [property:JsonPropertyName("clone")] CloneOptions? CloneOptions = null, DeploymentOptions? Deployment = null, string? StreamId = null, RescueBootOptions? RescueBoot = null, FormatOptions? Format = null, DiagnosticPlan? Diagnostic = null);
 public record SignedAssignment(string Payload, string Signature);
 public record Progress(string Phase, long BytesProcessed, long BytesTotal);
 public record JobResult(bool Success, string Message, string Details);

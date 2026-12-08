@@ -7,6 +7,15 @@ using Slt.Controller;
 if (args.Contains("--server-disks-vhd")) Environment.Exit(ServerLocalE2E.ServerDisksVhd());
 if (args.Contains("--hyperv-smoke")) Environment.Exit(ServerLocalE2E.HyperVSmoke());
 if (args.Length >= 3 && args[0] == "--kamikaze-image") Environment.Exit(KamikazeImageE2E.Run(args[1], args[2]));
+if (args.Contains("--diagnostics-http")) { DiagnosticsHttpE2E.Run(); Environment.Exit(0); }
+if (args.Contains("--diagnostics-only"))
+{
+    int diagnosticChecks = 0;
+    void DiagnosticCheck(bool condition, string message) { if (!condition) throw new Exception(message); diagnosticChecks++; Console.WriteLine("PASS " + message); }
+    DiagnosticsTests.Run(DiagnosticCheck);
+    Console.WriteLine($"{diagnosticChecks}/{diagnosticChecks} diagnostic controller checks passed (synthetic only).");
+    return;
+}
 var root = Path.Combine(Path.GetTempPath(), "slt-controller-tests-" + Guid.NewGuid());
 Directory.CreateDirectory(root);
 int passed = 0;
@@ -20,6 +29,7 @@ try
     FeatureTests.Run(Check);
     LocalHostTests.Run(Check);
     PairingTests.Run(Check);
+    DiagnosticsTests.Run(Check);
     var certs = new Certificates(root, IPAddress.Loopback);
     using var db = new Store(root); var c = new Controller(db, certs, Path.Combine(root, "repo"));
     using var key = RSA.Create(2048);

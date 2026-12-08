@@ -46,12 +46,14 @@ File.WriteAllText(Path.Combine(directory, "server-info.txt"), $"Server: https://
 if (!OperatingSystem.IsWindows()) foreach (var file in Directory.GetFiles(directory)) File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite);
 var store = new Store(directory);
 var repository = Path.GetFullPath(builder.Configuration["repository"] ?? Path.Combine(directory, "repository"));
-var controller = new Controller(store, certs, repository) { ServerUrl = $"https://{bind}:{port}" };
+var controller = new Controller(store, certs, repository) { ServerUrl = $"https://{bind}:{port}", AiLoopbackUrl = $"https://127.0.0.1:{port}" };
 // Batch clone window in 4 MiB chunks held on the server at most (default 64 = 256 MiB).
 var window = int.Parse(builder.Configuration["stream-window-chunks"] ?? "64");
 if (window is < 1 or > 1024) throw new InvalidOperationException("--stream-window-chunks deve ficar entre 1 e 1024 lotes de 4 MiB.");
 controller.StreamWindowChunks = window;
+controller.Diagnostics.Cleanup();
 builder.Services.AddSingleton(controller);
+builder.Services.AddHostedService<DiagnosticsRetentionService>();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = 429;
@@ -97,6 +99,17 @@ if (!string.Equals(builder.Configuration["discovery"], "off", StringComparison.O
 }
 app.Lifetime.ApplicationStopping.Register(() => discovery?.Dispose());
 app.Lifetime.ApplicationStopping.Register(() => networkBoot.DisposeAsync().AsTask().GetAwaiter().GetResult());
+static bool JsonResponse(HttpContext ctx) => ctx.Response.ContentType?.Contains("json", StringComparison.OrdinalIgnoreCase) == true;
+async Task WriteError(HttpContext ctx, int status, string message)
+{
+    ctx.Response.StatusCode = status; ctx.Response.ContentLength = null;
+    if (ctx.Request.Path.StartsWithSegments("/ai"))
+    {
+        var code = status switch { 400 => "INVALID_REQUEST", 401 => message.Contains("revogada", StringComparison.OrdinalIgnoreCase) ? "SESSION_REVOKED" : message.Contains("expirada", StringComparison.OrdinalIgnoreCase) ? "SESSION_EXPIRED" : "INVALID_SESSION", 403 => "FORBIDDEN", 404 => "NOT_FOUND", 409 => "JOB_FAILED", 429 => "RATE_LIMITED", _ => "UNAVAILABLE" };
+        await ctx.Response.WriteAsJsonAsync(new { schemaVersion = 1, requestId = Wire.Id(), status = code == "SESSION_REVOKED" ? "SESSION_REVOKED" : code == "SESSION_EXPIRED" ? "SESSION_EXPIRED" : "ERROR", data = (object?)null, warnings = Array.Empty<string>(), error = new { code, message }, evidenceIds = Array.Empty<string>() });
+    }
+    else await ctx.Response.WriteAsJsonAsync(new { error = message });
+}
 app.Use(async (ctx, next) =>
 {
     try
@@ -108,23 +121,57 @@ app.Use(async (ctx, next) =>
             if (!IPAddress.IsLoopback(remote)) throw new ApiException(403, "Administração disponível somente no próprio servidor.");
             if (!Controller.SafeEquals(ctx.Request.Headers.Authorization.ToString(), $"Bearer {token}")) throw new ApiException(401, "Token administrativo obrigatório.");
         }
+        else if (ctx.Request.Path.StartsWithSegments("/ai"))
+        {
+            if (!IPAddress.IsLoopback(remote)) throw new ApiException(403, "Bridge AI disponível somente por loopback.");
+            var host = ctx.Request.Host.Host;
+            if (!(host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || IPAddress.TryParse(host, out var hostAddress) && IPAddress.IsLoopback(hostAddress)) || ctx.Request.Host.Port is int hostPort && hostPort != port)
+                throw new ApiException(403, "Host do Bridge AI deve ser local e usar a porta configurada.");
+            lock (controller.Gate) ctx.Items["aiSession"] = controller.Diagnostics.Authenticate(ctx.Request.Headers.Authorization.ToString());
+        }
         else if (ctx.Request.Path.StartsWithSegments("/agent") && !ctx.Request.Path.StartsWithSegments("/agent/v1/enroll"))
         {
             lock (controller.Gate) ctx.Items["deviceId"] = controller.Authenticate(ctx.Connection.ClientCertificate);
             if(ctx.Request.Method=="POST" && ctx.Request.Path.Value?.EndsWith("/bundle",StringComparison.Ordinal)==true && ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is {} sizeLimit)
                 sizeLimit.MaxRequestBodySize=64L*1024*1024;
+            if(ctx.Request.Method=="POST" && ctx.Request.Path.Value?.EndsWith("/diagnostics/samples",StringComparison.Ordinal)==true && ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is {} metricLimit)
+                metricLimit.MaxRequestBodySize=1024*1024;
         }
         ctx.Response.Headers.CacheControl = "no-store";
         ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
-        await next(ctx);
+        if (ctx.Request.Path.StartsWithSegments("/ai"))
+        {
+            var original = ctx.Response.Body;
+            using var buffer = new MemoryStream();
+            ctx.Response.Body = buffer;
+            try
+            {
+                await next(ctx);
+                if (JsonResponse(ctx) && buffer.Length <= 16 * 1024 * 1024)
+                {
+                    buffer.Position = 0;
+                    using var document = JsonDocument.Parse(buffer);
+                    var data = document.RootElement.Clone();
+                    ctx.Response.Body = original; ctx.Response.ContentLength = null;
+                    await ctx.Response.WriteAsJsonAsync(new { schemaVersion = 1, requestId = Wire.Id(), status = "OK", data, warnings = Array.Empty<string>(), error = (object?)null, evidenceIds = Array.Empty<string>() });
+                }
+                else
+                {
+                    buffer.Position = 0; ctx.Response.Body = original;
+                    await buffer.CopyToAsync(original, ctx.RequestAborted);
+                }
+            }
+            finally { ctx.Response.Body = original; }
+        }
+        else await next(ctx);
     }
-    catch (ApiException e) { ctx.Response.StatusCode = e.Status; await ctx.Response.WriteAsJsonAsync(new { error = e.Message }); }
+    catch (ApiException e) { await WriteError(ctx, e.Status, e.Message); }
     catch (Exception e) when (e is JsonException or CryptographicException or ArgumentException or InvalidDataException or BadHttpRequestException)
-    { ctx.Response.StatusCode = 400; await ctx.Response.WriteAsJsonAsync(new { error = "Entrada inválida: " + e.Message }); }
+    { await WriteError(ctx, 400, "Entrada inválida: " + e.Message); }
     catch (Exception e)
     {
-        app.Logger.LogError(e, "Falha de operação {Path}", ctx.Request.Path); ctx.Response.StatusCode = 500;
-        await ctx.Response.WriteAsJsonAsync(new { error = "Falha interna; consulte o log local. Nenhuma etapa será repetida automaticamente." });
+        app.Logger.LogError(e, "Falha de operação {Path}", ctx.Request.Path);
+        await WriteError(ctx, 500, "Falha interna; consulte o log local. Nenhuma etapa será repetida automaticamente.");
     }
 });
 app.UseRateLimiter();
@@ -176,6 +223,7 @@ app.MapGet("/agent/v1/jobs/{id}/stream", (string id, HttpContext ctx) => Locked(
 app.MapPost("/agent/v1/jobs/{id}/stream-ack", (string id, StreamAck r, HttpContext ctx) => Locked(() => controller.StreamAcknowledge(DeviceId(ctx), id, r)));
 app.MapGet("/api/v1/audit", () => Locked(() => store.Audit()));
 FileEndpoints.Map(app,controller);
+DiagnosticEndpoints.Map(app, controller);
 NetworkBootEndpoints.Map(app, networkBoot);
 // The server machine itself: its disks, Hyper-V virtual machines and kamikaze mode.
 // --local-disks virtual-only (tests) allows writes only to virtual disks (VHD/VHDX).
