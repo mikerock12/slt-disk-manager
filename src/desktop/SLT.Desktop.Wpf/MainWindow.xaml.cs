@@ -29,6 +29,7 @@ public partial class MainWindow : Window
         ServerDisks.Configure(RequireClient);
         VirtualMachines.Configure(RequireClient);
         Kamikaze.Configure(RequireClient);
+        Diagnostics.Configure(RequireClient, () => (ServerUrl.Text.Trim(), _serverPin));
         _timer.Tick += async (_, _) => { if (!_busy && _client is not null) await RunAsync(RefreshAsync, false); };
         Loaded += async (_, _) =>
         {
@@ -41,7 +42,7 @@ public partial class MainWindow : Window
             if (ExplainConnectionProblem(args[index + 1]) is { } problem) { ShowConnectionProblem(problem.Title, problem.Text, problem.CanElevate); return; }
             await RunAsync(async () => { LoadConnection(args[index + 1]); await ConnectAsync(); });
         };
-        Closed += (_, _) => { _timer.Stop(); _client?.Dispose(); };
+        Closed += (_, _) => { _timer.Stop(); Diagnostics.Dispose(); _client?.Dispose(); };
     }
 
     private async Task RunAsync(Func<Task> action, bool showError = true)
@@ -140,6 +141,7 @@ public partial class MainWindow : Window
         _client?.Dispose();
         _client = candidate;
         NetworkBoot.ResetConnection();
+        Diagnostics.ResetConnection();
         PermissionPanel.Visibility = Visibility.Collapsed;
         ConnectionPanel.Visibility = Visibility.Collapsed;
         try
@@ -204,7 +206,9 @@ public partial class MainWindow : Window
         Files.UpdateData(_devices, _fileBundles);
         _media = await mediaTask;
         Deployment.UpdateData(_devices, _media);
+        Diagnostics.UpdateDevices(_devices);
         if (NetworkBoot.IsVisible) await NetworkBoot.RefreshStatusAsync();
+        if (Diagnostics.IsVisible) await Diagnostics.RefreshAsync();
         StatusLine.Text = $"Atualizado às {DateTime.Now:HH:mm:ss}. Atualização automática a cada 10 segundos.";
         SetBadge("CONECTADO", true);
         UpdateDeviceActions();
@@ -217,6 +221,7 @@ public partial class MainWindow : Window
         ApplyDeviceFilter();
         EnrollmentsGrid.ItemsSource = enrollments;
         UpdatePairingBanner(enrollments);
+        Diagnostics.UpdateDevices(_devices);
         UpdateDeviceActions();
     }
 
@@ -254,7 +259,7 @@ public partial class MainWindow : Window
         e.Handled = true;
         await RunAsync(() => ApproveEnrollmentAsync(id, BannerCode.Text, BannerCode.Clear));
     }
-    private void BannerOpen_Click(object sender, RoutedEventArgs e) => Workspace.SelectedIndex = 1;
+    private void BannerOpen_Click(object sender, RoutedEventArgs e) => Workspace.SelectedItem = ConnectComputerTab;
     private async void RejectEnrollment_Click(object sender, RoutedEventArgs e) => await RunAsync(async () =>
     {
         var enrollment = EnrollmentsGrid.SelectedItem as Enrollment ?? throw new InvalidOperationException("Selecione uma solicitação.");
