@@ -74,6 +74,8 @@ with (state / 'server.log').open('w', encoding='utf-8') as log:
                 time.sleep(.25)
         for path in ['/api/v1/devices', '/api/v1/clones', '/api/v1/file-bundles', '/api/v1/media']:
             assert api(path) == []
+        diagnostics = api('/api/v1/diagnostics/overview')
+        assert diagnostics == {'sessions': [], 'runs': [], 'proposals': []}, diagnostics
         release = (project / 'VERSION').read_text(encoding='utf-8').strip()
         identity = api('/api/v1/server')
         assert identity['version'] == release and api('/health')['release'] == release, identity
