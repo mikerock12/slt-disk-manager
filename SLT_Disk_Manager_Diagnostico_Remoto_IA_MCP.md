@@ -1,9 +1,9 @@
 # SLT Disk Manager — Diagnóstico remoto inteligente e integração universal com agentes de IA
 
-**Especificação estrutural e roteiro de implementação ponta a ponta**  
-**Data:** 07/12/2026 | **Projeto:** Smells Like Tech Informática  
-**Repositório:** https://github.com/mikerock12/slt-disk-manager  
-**Destino sugerido no repositório:** `docs/SLT_DIAGNOSTICO_REMOTO_IA_MCP.md`  
+**Especificação estrutural e roteiro de implementação ponta a ponta**
+**Data:** 07/12/2026 | **Projeto:** Smells Like Tech Informática
+**Repositório:** https://github.com/mikerock12/slt-disk-manager
+**Destino sugerido no repositório:** `docs/SLT_DIAGNOSTICO_REMOTO_IA_MCP.md`
 **Estado deste documento:** proposta de implementação, não funcionalidade já entregue.
 
 ## 0. Missão do agente implementador
