@@ -1,5 +1,14 @@
 # Clone, arquivos e instalação em paralelo
 
+## Diagnóstico remoto e IA (beta.9)
+
+Use a aba **Diagnóstico remoto e IA** para executar os oito perfis sem IA ou criar uma sessão
+temporária para MCP/CLI. A aprovação de energia é separada e usa o payload hash, challenge e
+journal local; CLI/MCP não pode aprovar. Relatórios JSON/CSV/HTML, importação manual de proposta,
+revogação e recuperação estão no [guia de diagnóstico](DIAGNOSTICO-REMOTO-IA.md).
+
+## Clone, arquivos e implantação
+
 > Beta.7: para colocar um computador UEFI em condição de clonar, formatar ou instalar
 > Linux sem pendrive, use **Reiniciar em modo SLT…** no painel (veja o QUICKSTART). Em
 > modo SLT a gravação segue após a confirmação digitada no painel. Nos fluxos abaixo,

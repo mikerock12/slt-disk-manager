@@ -2,7 +2,7 @@
   #error PackageDir is required
 #endif
 #ifndef AppVersion
-  #define AppVersion "0.1.0-beta.8"
+  #define AppVersion "0.1.0-beta.9"
 #endif
 #ifndef Edition
   #error Edition is required: server or client
@@ -28,7 +28,7 @@
 AppId={#EditionId}
 AppName=SLT Disk Manager {#EditionName}
 AppVersion={#AppVersion}
-VersionInfoVersion=0.1.0.80
+VersionInfoVersion=0.1.0.90
 AppPublisher=Smells Like Tech
 AppPublisherURL=https://softwares.smellsliketech.com.br
 AppSupportURL=https://github.com/mikerock12/slt-disk-manager
@@ -74,6 +74,7 @@ Name: "clientupdate"; Description: "Atualizar o serviço do cliente já instalad
 Source: "{#PackageDir}\server\*"; DestDir: "{app}\server"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PackageDir}\network-boot\*"; DestDir: "{app}\network-boot"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PackageDir}\desktop\*"; DestDir: "{app}\desktop"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#PackageDir}\bridge\*"; DestDir: "{app}\ai-bridge"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PackageDir}\Servidor.cmd"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PackageDir}\Iniciar-Servidor.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PackageDir}\install-server\*"; DestDir: "{app}\install-server"; Flags: ignoreversion recursesubdirs createallsubdirs

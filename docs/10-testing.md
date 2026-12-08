@@ -56,3 +56,30 @@ Não confundir sucesso nos fixtures com homologação desses cenários.
   UEFI iniciando pela partição EFI, pareamento por ticket, formatação de disco sintético
   por ordem do servidor) e o cenário **ProxyDHCP** (DHCP sem opções de boot).
 - O Controller aceita `--lab-rescue-source <arquivo>` apenas para esse laboratório.
+
+## Beta.9 — diagnóstico remoto, MCP e CLI
+
+Em 2026-12-08, o build Debug e `scripts/test-all.ps1 -Integration` com PowerShell 7 terminaram
+com código 0. Resultados locais (fixtures/arquivos sintéticos; não são homologação física):
+
+- Controller: **325/325**, incluindo 48 testes de sessões, isolamento, ingestão, propostas,
+  métricas, expiração/revogação, relatórios e compatibilidade com agentes antigos.
+- Windows Agent: **90/90**, incluindo sanitização, provedores parciais, SMART, lotes, energia,
+  readback, A/B/A, cancelamento, drift, journal, restart e rollback idempotente.
+- AI Bridge: **90/90**, com processos CLI/MCP reais, TLS pinado, três revisões de protocolo,
+  15 tools, cancelamento, stdout limpo, escopos, timeout, pin incorreto e códigos de saída.
+- Desktop: **100/100**, incluindo painel, DPAPI/ACL, configuração sem segredos, aprovação,
+  downsampling, dados ausentes e estados reais.
+- Network Boot: **113/113**; scripts de instalação: **37/37** em validação/pastas sintéticas.
+- E2E: Rescue **7/7**, agente Windows **6/6**, arquivos **5/5**, mídia e administração de boot.
+- Diagnóstico HTTP: **32/32** com Controller real, CSR/mTLS, agente sintético, sessão AI,
+  métricas, relatório, proposta/aprovação administrativa, rollback e revogação.
+- Go: testes, vet e builds Windows fixture/Linux amd64/WinPE passaram.
+
+Hosts: Grok `1.0.41` fez handshake MCP `2025-06-18` e descobriu 15 ferramentas. Codex
+`0.149.1` não executou tool call por cota externa; Claude `2.1.334` estava com login expirado.
+Nenhum segredo de login foi copiado. Detalhes em `AI-HOST-COMPATIBILITY.md`.
+
+O teste opcional `tests/integration/ai-hosts-e2e.ps1` usa fixture DPAPI e configuração isolada;
+não faz parte da suíte padrão nem exige inferência no CI. Hardware Acer, sensores físicos,
+overhead e recuperação de energia em equipamento real permanecem pendentes.

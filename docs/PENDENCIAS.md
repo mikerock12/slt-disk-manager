@@ -1,6 +1,28 @@
-# Pendências do SLT Disk Manager após a beta.8
+# Pendências do SLT Disk Manager após a beta.9
 
-Levantamento de 13/11/2026. Nada aqui, na beta.7 ou na beta.8 foi homologado em hardware
+## Diagnóstico remoto e IA — homologação restante
+
+- **Acer Nitro 5 AN515-45 / N20C1:** executar `thermal_idle` e A/B/A somente com o equipamento,
+  responsável e autorização disponíveis. Registrar SKU/CPU/GPU/BIOS/drivers/NitroSense, fonte de
+  alimentação, ambiente informado, fontes/qualidade dos sensores, overhead e ausência de alteração
+  residual. Não executar no servidor de desenvolvimento.
+- **Matriz física adicional:** pelo menos um Intel e um AMD adicionais, notebook com dGPU e desktop
+  sem dGPU. Comparar com ferramenta licenciada sem disputa de sensores; não gerar calor para testar.
+- **Sensores avançados:** temperatura de package, potência, tensões, AGESA/EC e RPM dependem de
+  interface documentada. LibreHardwareMonitor/outro driver de kernel só após revisão de segurança,
+  HVCI, assinatura, licença e homologação; nenhum driver é instalado silenciosamente nesta beta.
+- **Hosts de IA:** Grok tem handshake/discovery comprovados. Codex e Claude Code precisam de cota/
+  login externos para tool call; Copilot, Gemini, Cursor, Cline, Roo, OpenCode e Ollama seguem a
+  matriz `AI-HOST-COMPATIBILITY.md`. A CLI/MCP genérica já foi testada sem esses serviços.
+- **VM de diagnóstico:** os fluxos tipados foram exercitados com agente sintético e coletores falsos.
+  Falta homologar coletores nativos, queda de rede/reinício com journal real e upgrade/uninstall em
+  VM descartável Windows com cliente pareado. Instaladores continuam cobertos pelo smoke do CI.
+- **Desempenho:** medir overhead médio de CPU <=2% e memória adicional <=150 MiB por cliente em
+  VM/hardware; ainda não há medição física e não se presume que a meta foi atingida.
+
+## Pendências anteriores da beta.8
+
+Levantamento original de 13/11/2026. Nada aqui, na beta.7, beta.8 ou beta.9 foi homologado em hardware
 físico.
 
 ## Entregue na beta.8 (com evidência e limite)
