@@ -47,7 +47,7 @@ function Assert-Shortcut([string]$Path,[string]$Target,[string]$Arguments,[switc
 function Assert-NoShortcut([string]$Path){ if(Test-Path -LiteralPath $Path){throw "Atalho não deveria existir: $Path"} }
 
 $client=Install-Fixture $ClientInstaller 'cliente'
-foreach($absent in @('server','desktop','windows-pe','rescue','network-boot')){if(Test-Path -LiteralPath (Join-Path $client $absent)){throw "Instalador do cliente trouxe $absent."}}
+foreach($absent in @('server','desktop','windows-pe','rescue','network-boot','ai-bridge')){if(Test-Path -LiteralPath (Join-Path $client $absent)){throw "Instalador do cliente trouxe $absent."}}
 foreach($present in @('client/SLT.WindowsAgent.exe','client/Hardware/Find-EfiSystemPartition.ps1','Cliente.cmd','Modo-SLT.cmd','Iniciar-Cliente.ps1','Executar-Instalacao.ps1','install-agent/Install-Agent.ps1','install-agent/Update-Agent.ps1')){
  if(!(Test-Path -LiteralPath (Join-Path $client $present))){throw "Cliente instalado sem $present."}
 }
@@ -69,9 +69,11 @@ if(Test-Path -LiteralPath $wow){
 
 $server=Install-Fixture $ServerInstaller 'servidor'
 if(Test-Path -LiteralPath (Join-Path $server 'client')){throw 'Instalador do servidor trouxe o cliente.'}
-foreach($present in @('server/SLT.Controller.Host.exe','network-boot/SLT.NetworkBoot.Service.exe','desktop/SLT.Desktop.exe','server/tools/7-Zip/7z.exe','server/tools/7-Zip/License.txt','windows-pe/slt-winpe-agent.exe','windows-pe/New-WinPEKit.ps1','install-server/Install-Server.ps1','install-server/Update-Server.ps1','install-server/Set-ServerRepository.ps1','install-server/ServerSetup.Common.ps1','install-server/Configure-NetworkBootFirewall.ps1','Executar-Instalacao.ps1')){
+foreach($present in @('server/SLT.Controller.Host.exe','network-boot/SLT.NetworkBoot.Service.exe','desktop/SLT.Desktop.exe','ai-bridge/slt-ai.exe','server/tools/7-Zip/7z.exe','server/tools/7-Zip/License.txt','windows-pe/slt-winpe-agent.exe','windows-pe/New-WinPEKit.ps1','install-server/Install-Server.ps1','install-server/Update-Server.ps1','install-server/Set-ServerRepository.ps1','install-server/ServerSetup.Common.ps1','install-server/Configure-NetworkBootFirewall.ps1','Executar-Instalacao.ps1')){
  if(!(Test-Path -LiteralPath (Join-Path $server $present))){throw "Servidor instalado sem $present."}
 }
+& (Join-Path $server 'ai-bridge/slt-ai.exe') --help
+if($LASTEXITCODE -ne 0){throw 'Bridge AI instalado não iniciou.'}
 & (Join-Path $server 'server/tools/7-Zip/7z.exe') i | Out-Null
 if($LASTEXITCODE -ne 0){throw '7-Zip embutido não executou.'}
 # Without the service: portable shortcut, no elevation, and no panel shortcut that would find no service.

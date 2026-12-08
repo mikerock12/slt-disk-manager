@@ -70,3 +70,28 @@ os conhece. A versão de protocolo continua 1; `/health` informa `pairing: 2`.
   `tableType`, `fileSystem`, `label`).
 - **Administrativo.** `GET /api/v1/server` informa nome, endereço, pin, versão, porta de
   descoberta e pastas.
+
+## Diagnóstico remoto e IA (beta.9)
+
+O protocolo v1 permanece compatível. `JobPlan` pode incluir `diagnostic` somente nos novos
+jobs `DIAG_*`; agentes antigos não os recebem porque o Controller exige a capability homônima.
+O plano continua assinado byte a byte por RSA PKCS1 SHA-256 e vinculado a dispositivo, run,
+sessão, perfil, parâmetros, validade e consentimento.
+
+- `/agent/v1/jobs/{id}/diagnostics/samples` aceita lotes mTLS limitados a 256 amostras/1 MiB,
+  com `batchId` idempotente, sequência única, timestamps/unidades/qualidade e device/run/job
+  vinculados ao certificado.
+- `/api/v1/diagnostics/*` é administrativo loopback: sessões, runs, propostas, aprovação e
+  relatórios. Só o painel aprova um payload de mudança, usando challenge e hash exatos.
+- `/ai/v1/*` usa credencial AI separada, somente loopback e Host local. O Controller guarda
+  somente hash da credencial; admin e AI rejeitam tokens cruzados. Toda leitura de objeto
+  verifica a sessão proprietária.
+- Respostas JSON AI usam envelope `{schemaVersion,requestId,status,data,warnings,error,evidenceIds}`.
+  CSV e HTML de relatórios são downloads sem envelope. MCP stdio e a CLI `slt-ai` usam as mesmas
+  rotas e códigos de erro, sem listener adicional, shell ou acesso ao banco.
+- Métricas ausentes usam `value=null` e qualidade explícita. A retenção e as quotas são locais;
+  dados operacionais não integram o backup de fontes.
+
+Contrato detalhado: [07-diagnostics-ai-contract.md](07-diagnostics-ai-contract.md).
+Decisão: [ADR 006](ADR/006-diagnostico-remoto-ia-mcp.md). Operação:
+[DIAGNOSTICO-REMOTO-IA.md](DIAGNOSTICO-REMOTO-IA.md).
