@@ -9,8 +9,10 @@ public sealed partial class Controller
     public Store Db { get; }
     public Certificates Certificates { get; }
     public string Repository { get; }
+    public string AiLoopbackUrl { get; set; } = "https://127.0.0.1:7443";
     public FileRepository Files { get; }
     public MediaRepository Media { get; }
+    public DiagnosticsService Diagnostics { get; }
     public const int ChunkSize = 4 * 1024 * 1024;
     private static readonly string[] Active = ["QUEUED", "RUNNING", "CANCELLING"];
     public Controller(Store db, Certificates certificates, string repository)
@@ -18,6 +20,7 @@ public sealed partial class Controller
         Db = db; Certificates = certificates; Repository = repository; Directory.CreateDirectory(Repository);
         Files = new FileRepository(this);
         Media = new MediaRepository(this);
+        Diagnostics = new DiagnosticsService(this);
         foreach (var job in db.All<Job>("job").Where(j => Active.Contains(j.State)))
         {
             db.Put("job", job.Id, Provisioning.WithoutSecrets(job with { State = "INTERRUPTED", Result = new(false, "Servidor reiniciado; replaneje após conferir o destino. Nenhuma escrita foi reenviada.", "") }));
@@ -31,6 +34,7 @@ public sealed partial class Controller
         foreach(var image in db.All<ImageManifest>("image").Where(i=>i.Chunks.Count>0))
         { db.ImportChunks(image.Id,"disk",image.Chunks);db.Put("image",image.Id,image with{Chunks=[]}); }
         InterruptStreams();
+        Diagnostics.ReconcileAfterRestart();
     }
     internal static void Ensure(bool condition, int status, string error) { if (!condition) throw new ApiException(status, error); }
     public Enrollment Enroll(EnrollmentRequest request)
@@ -160,6 +164,7 @@ public sealed partial class Controller
         var d = Device(job.Plan.DeviceId);
         Ensure(d.TrustStatus == "TRUSTED" && d.LastSeenAtUtc > DateTimeOffset.UtcNow.AddSeconds(-45), 409, "Agente offline/revogado.");
         Ensure(d.Inventory?.Capabilities.Contains(job.Plan.Kind) == true, 409, "Capacidade indisponível.");
+        if (job.Plan.Kind.StartsWith("DIAG_", StringComparison.Ordinal)) { Diagnostics.Revalidate(job); return; }
         if(job.Plan.File != null){ Files.Revalidate(job); return; }
         if(job.Plan.Kind is "DEPLOY_WINDOWS" or "DEPLOY_LINUX"){ RevalidateDeployment(job); return; }
         if(job.Plan.Kind == "CONVERT_GPT"){ RevalidateConversion(job); return; }
@@ -225,6 +230,7 @@ public sealed partial class Controller
         if (result.Success && j.Plan.Kind == "FILE_BACKUP") Ensure(Files.Get(j.Plan.File!.BundleId).State == "AVAILABLE",409,"Backup não finalizado/verificado.");
         var state = j.CancelRequested ? "CANCELLED" : result.Success ? "COMPLETED" : "FAILED";
         Db.Put("job", id, Provisioning.WithoutSecrets(j with { State = state, Result = result }));
+        Diagnostics.CompleteJob(j, result, state);
         if (j.Plan.StreamId != null) StreamFinished(j, state, result.Message);
         else if (state != "COMPLETED" && j.Plan.Kind == "CAPTURE" && Db.Get<ImageManifest>("image", j.Plan.ImageId) is {} image && image.State != "AVAILABLE")
             Db.Put("image", image.Id, image with { State = "FAILED" });
@@ -236,6 +242,7 @@ public sealed partial class Controller
         var j = GetJob(id); Ensure(j.State is "AWAITING_APPROVAL" or "QUEUED" or "RUNNING" or "CANCELLING", 409, "Tarefa já encerrada.");
         j = j with { State = j.State is "RUNNING" or "CANCELLING" ? "CANCELLING" : "CANCELLED", CancelRequested = true };
         Db.Put("job", id, j.State == "CANCELLED" ? Provisioning.WithoutSecrets(j) : j); Db.Log("admin", "job.cancel.request", id);
+        Diagnostics.JobCancelled(j);
         if (j.Plan.StreamId != null && j.State == "CANCELLED") StreamFinished(j, "CANCELLED", "Cancelada antes de iniciar.");
         return j;
     }

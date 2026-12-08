@@ -295,6 +295,7 @@ internal static class LocalHostTests
         };
         var boot = DateTimeOffset.UtcNow.AddDays(-1);
         var k = new KamikazeManager(controller, runner) { AgentPath = agent, SystemRoot = system, WindowsDirectory = windows, FirmwareOverride = "UEFI", BundleRootOverride = bundleRoot, ServerName = "SRV-TESTE", BootTime = () => boot };
+        KamikazeSession ReadSession(string id) { lock (controller.Gate) return db.Get<KamikazeSession>("kamikaze", id)!; }
         var mediaId = Guid.NewGuid().ToString();
         var mediaFile = Path.Combine(repository, "media", mediaId, "install.wim");
         Directory.CreateDirectory(Path.GetDirectoryName(mediaFile)!); File.WriteAllText(mediaFile, "wim");
@@ -308,7 +309,7 @@ internal static class LocalHostTests
         check(session.Challenge == "KAMIKAZE SRV-TESTE" && session.Warnings.Any(w => w.Contains("disco do Windows do servidor")) && session.ConsoleChallenges!.Length == 2, "plano kamikaze avisa que apaga o disco do servidor e tem frase por operação");
         reject(() => Task.Run(() => k.Confirm(session.Id, "KAMIKAZE OUTRO")), "confirmação kamikaze errada recusada");
         k.Confirm(session.Id, "kamikaze srv-teste");
-        var staged = Wait(() => db.Get<KamikazeSession>("kamikaze", session.Id)!, s => s.State != "STAGING");
+        var staged = Wait(() => ReadSession( session.Id)!, s => s.State != "STAGING");
         check(staged.State == "STAGED", staged.State == "STAGED" ? "modo kamikaze preparado" : "modo kamikaze preparado: " + staged.Message + staged.Log);
         var bundlePath = Path.Combine(bundleRoot, "SLT-Kamikaze", session.Id, "bundle.json");
         var signed = Wire.Read<SignedAssignment>(File.ReadAllText(bundlePath));
@@ -325,7 +326,7 @@ internal static class LocalHostTests
         // The console wrote its result; the server came back to Windows.
         File.WriteAllText(Path.Combine(bundleRoot, "SLT-Kamikaze", session.Id, "result.json"), "{\"sessionId\":\"x\",\"success\":true,\"message\":\"Todas as operações foram concluídas.\"}");
         k.Reconcile();
-        var finished = db.Get<KamikazeSession>("kamikaze", session.Id)!;
+        var finished = ReadSession( session.Id)!;
         Thread.Sleep(200);
         var deletes = runner.Calls.Count(c => Path.GetFileName(c.Exe) == "bcdedit.exe" && c.Args[0] == "/delete");
         check(finished.State == "COMPLETED" && finished.ResultJson!.Contains("success") && deletes == 2 && !Directory.Exists(Path.Combine(bundleRoot, "SLT-Kamikaze", session.Id)), "resultado do console coletado e entradas de boot removidas");
@@ -334,14 +335,14 @@ internal static class LocalHostTests
         reject(() => second, "FAT32 em disco de 64 GB recusado no kamikaze");
         var third = k.PlanAsync(new([new("FORMAT_DISK", usb, TableType: "MBR", FileSystem: "EXFAT", Label: "USB")]), disks, default).GetAwaiter().GetResult();
         k.Confirm(third.Id, third.Challenge);
-        Wait(() => db.Get<KamikazeSession>("kamikaze", third.Id)!, s => s.State != "STAGING");
+        Wait(() => ReadSession( third.Id)!, s => s.State != "STAGING");
         check(runner.Calls.Count(c => Path.GetFileName(c.Exe) == "dism.exe" && c.Args[0] == "/Mount-Image") == 1, "imagem de boot reaproveitada do cache na segunda sessão");
         var reboot = new KamikazeManager(controller, runner) { AgentPath = agent, SystemRoot = system, WindowsDirectory = windows, FirmwareOverride = "UEFI", BundleRootOverride = bundleRoot, ServerName = "SRV-TESTE", BootTime = () => DateTimeOffset.UtcNow.AddMinutes(5) };
         reboot.Reconcile();
-        check(db.Get<KamikazeSession>("kamikaze", third.Id)!.State == "NOT_RUN", "reinício sem execução do console vira NÃO EXECUTOU e limpa a entrada");
+        check(ReadSession( third.Id)!.State == "NOT_RUN", "reinício sem execução do console vira NÃO EXECUTOU e limpa a entrada");
         var fourth = k.PlanAsync(new([new("FORMAT_DISK", usb, TableType: "GPT", FileSystem: "NTFS")]), disks, default).GetAwaiter().GetResult();
         k.Confirm(fourth.Id, fourth.Challenge);
-        Wait(() => db.Get<KamikazeSession>("kamikaze", fourth.Id)!, s => s.State != "STAGING");
+        Wait(() => ReadSession( fourth.Id)!, s => s.State != "STAGING");
         var cancelled = k.CancelAsync(fourth.Id).GetAwaiter().GetResult();
         check(cancelled.State == "CANCELLED" && !Directory.Exists(Path.Combine(bundleRoot, "SLT-Kamikaze", fourth.Id)), "cancelar remove a entrada de boot e o pacote");
         runner.Handler = previous;
