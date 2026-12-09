@@ -33,10 +33,10 @@ with zipfile.ZipFile(archive) as z:
         checked.add(entry)
     assert {n for n in names if not n.endswith('/') and n != manifest_name} == checked
 print('PASS archive CRC, all payload SHA256 hashes, extracted files and media/secret exclusion')
-for relative in ['client/SLT.WindowsAgent.exe', 'windows-pe/slt-winpe-agent.exe']:
+for relative in ['client/SLT.WindowsAgent.exe', 'windows-pe/slt-winpe-agent.exe', 'bridge/slt-ai.exe']:
     result = subprocess.run([str(folder / relative), '--help'], capture_output=True, text=True, timeout=30)
     assert result.returncode == 0 and (result.stdout.strip() or result.stderr.strip()), relative
-print('PASS packaged Windows client and native WinPE CLI start without external runtimes')
+print('PASS packaged Windows client, native WinPE CLI and AI Bridge start without external runtimes')
 project = Path(__file__).resolve().parents[2]
 state = project / 'runtime' / ('package-smoke-' + str(uuid.uuid4()))
 state.mkdir(parents=True)
@@ -74,6 +74,8 @@ with (state / 'server.log').open('w', encoding='utf-8') as log:
                 time.sleep(.25)
         for path in ['/api/v1/devices', '/api/v1/clones', '/api/v1/file-bundles', '/api/v1/media']:
             assert api(path) == []
+        diagnostics = api('/api/v1/diagnostics/overview')
+        assert diagnostics == {'sessions': [], 'runs': [], 'proposals': []}, diagnostics
         release = (project / 'VERSION').read_text(encoding='utf-8').strip()
         identity = api('/api/v1/server')
         assert identity['version'] == release and api('/health')['release'] == release, identity

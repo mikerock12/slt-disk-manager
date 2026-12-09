@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.1.0-beta.9 — 2026-12-08 — diagnóstico remoto e integração universal com IA
+
+- **Diagnóstico remoto e IA** no painel WPF, em PT-BR: diagnóstico nativo sem IA, oito perfis
+  versionados, dispositivos/estado/capacidades, sensores e qualidade, gráficos com picos e
+  lacunas, achados explicáveis, propostas, relatórios JSON/CSV/HTML e exclusão auditada.
+- **SLT AI Bridge (`slt-ai`)**: MCP stdio com negociação `2025-06-18`, `2025-03-26` e
+  `2024-11-05`, 15 ferramentas com schemas restritos, cancelamento, stdout limpo e respostas
+  estruturadas. CLI JSON universal com timeouts e códigos de saída documentados.
+- **Sessões AI temporárias:** consentimento, finalidade, um dispositivo por padrão, escopos,
+  prazo de 60 minutos (máximo 8 horas), credencial opaca com hash no Controller e arquivo
+  DPAPI CurrentUser/ACL privada. `/ai/v1` usa HTTPS loopback e Host local; credenciais admin
+  e AI são incompatíveis. Renovação somente pelo painel e revogação/cancelamento imediatos.
+- **Windows:** inventário CIM estendido, firmware, drivers, serviços técnicos, contadores PDH,
+  AC/DC, energia por GUID, processos/eventos minimizados, sensores disponíveis e SMART/NVMe
+  pelo smartctl existente. Falhas de provedores produzem resultado parcial honesto.
+- **Rescue/WinPE:** inventário estendido e telemetria compatível com hwmon, thermal, proc/stat,
+  cpufreq, powercap, DMI/SMART e logs filtrados; capacidades ausentes são sinalizadas.
+- **Ações reversíveis:** IA apenas propõe. Aprovação humana contextual vinculada ao hash,
+  revalidação, journal com ACL/flush, plano de energia duplicado, readback, agregações A/B/A
+  quando há coletor, watchdog/cancelamento, recuperação após restart, rollback idempotente e
+  tratamento de drift/conflito. R3/R4 e shell genérico permanecem bloqueados.
+- **Persistência e privacidade:** migração SQLite para `user_version=3`, lotes idempotentes,
+  quota/limites, retenção horária, redação de dados e relatórios HTML sem conteúdo remoto.
+- **Distribuição:** Bridge autocontido no pacote portátil e instalador do servidor; não é
+  incluído no cliente. Suíte oficial inclui segurança, MCP/CLI e E2E HTTP/mTLS de diagnóstico.
+- **Limites:** hardware físico e Acer Nitro 5 não homologados; provedores de kernel de
+  terceiros não são instalados silenciosamente; compatibilidade de cada marca só consta com
+  evidência real em `docs/AI-HOST-COMPATIBILITY.md`.
+
 ## 0.1.0-beta.8 — 2026-11-13 — discos do servidor, máquinas virtuais e modo kamikaze
 
 - **Discos do servidor** (nova aba): pendrives, HDs e SSDs ligados ao próprio servidor —

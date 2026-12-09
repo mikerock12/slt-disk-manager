@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>slt-ai</AssemblyName>
+    <RootNamespace>Slt.AiBridge</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup><InternalsVisibleTo Include="SLT.AiBridge.Tests" /></ItemGroup>
+</Project>

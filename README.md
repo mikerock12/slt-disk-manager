@@ -8,6 +8,23 @@ ainda não está homologado.** Inventário e diagnóstico são os fluxos indicad
 o primeiro teste em computadores de clientes. Não use gravação de disco em dados
 reais antes de homologar o ciclo em VMs e discos descartáveis.
 
+## Novidades da beta.9
+
+- **Diagnóstico remoto e IA** no painel: perfis de saúde, temperatura, energia, GPU,
+  desempenho, estabilidade e armazenamento, com gráficos, fontes, qualidade e relatórios.
+- **SLT AI Bridge** local (`slt-ai`): MCP stdio e CLI JSON universal, sem fornecedor de IA,
+  internet ou chave de LLM obrigatórios. O painel continua operando sem IA.
+- **Sessões temporárias por dispositivo**, consentimento, escopos mínimos, credencial opaca
+  protegida por DPAPI/ACL, revogação imediata e auditoria.
+- **Ações reversíveis de energia:** IA apenas propõe; o operador aprova o payload no painel;
+  o agente duplica o plano, lê de volta, mede A/B/A quando há métricas e restaura pelo journal.
+- Windows usa CIM/WMI, PDH, powercfg/powrprof e smartctl; Rescue lê sensores Linux e WinPE
+  informa limitações. Sensores ausentes nunca aparecem como zero.
+- Guia em [Diagnóstico remoto e IA](docs/DIAGNOSTICO-REMOTO-IA.md), protocolo em
+  [ADR 006](docs/ADR/006-diagnostico-remoto-ia-mcp.md) e compatibilidade por evidência em
+  [hosts de IA](docs/AI-HOST-COMPATIBILITY.md). **Hardware físico, inclusive o Acer Nitro 5,
+  ainda não foi homologado.**
+
 ## Novidades da beta.8
 
 - **Discos do servidor.** Pendrives, HDs e SSDs ligados ao servidor:

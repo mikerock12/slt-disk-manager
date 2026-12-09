@@ -190,6 +190,22 @@ Na página Computadores, selecione computador e disco e use **Consultar SMART** 
 **Atualizar inventário**. Não são executados CHKDSK de reparo nem testes de escrita no
 Windows.
 
+## Diagnóstico remoto e IA (beta.9)
+
+A aba **Diagnóstico remoto e IA** executa perfis reais de saúde, temperatura, energia, GPU,
+desempenho, estabilidade e armazenamento. Funciona totalmente sem IA: escolha o computador,
+o perfil e marque a autorização. Abrir a aba não inicia sensores.
+
+Para usar um agente local, em **Sessões de IA** escolha um dispositivo, finalidade, prazo e
+escopos. A sessão usa credencial temporária protegida por DPAPI/ACL; a configuração MCP/CLI
+copiada não contém segredos. A IA não aprova ações, não recebe o token administrativo e não
+possui shell. Propostas de energia exigem revisão do diff e confirmação humana no painel;
+o agente faz readback, A/B/A quando houver medições e rollback com journal.
+
+Sensores ausentes aparecem como indisponíveis, não zero. O piloto Acer Nitro 5 AN515-45 ainda
+não foi homologado. Consulte o [guia completo](DIAGNOSTICO-REMOTO-IA.md), a
+[matriz de hosts](AI-HOST-COMPATIBILITY.md) e a recuperação de rollback antes do uso.
+
 ## Formatar um disco
 
 Com o computador em modo SLT (ou no SLT Rescue com gravação habilitada), selecione o

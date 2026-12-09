@@ -45,6 +45,7 @@ type Runner struct {
 	Options           Options
 	DeviceID          string
 	LastRestoreReport *RestoreReport
+	diagnostics       diagnosticBackend
 }
 
 func (r *Runner) report(ctx context.Context, p Plan, phase string, processed, total int64) error {
@@ -74,6 +75,12 @@ func (r *Runner) inventory(ctx context.Context) error {
 	if (r.Options.AllowPhysicalWrite && r.Options.FixtureDir == "" || r.Options.AllowFileWrite && r.Options.FixtureDir != "") && formatToolsAvailable() {
 		v.Capabilities = append(v.Capabilities, "FORMAT_DISK")
 	}
+	if runtime.GOOS == "linux" {
+		if r.diagnostics == nil {
+			r.diagnostics = newRescueDiagnosticBackend(r.Options.FixtureDir)
+		}
+		v.Capabilities = append(v.Capabilities, r.diagnostics.Capabilities()...)
+	}
 	if r.Options.ConfirmAtServer {
 		v.Notes = append(v.Notes, "MODO SLT: gravações autorizadas no painel do servidor são executadas sem nova confirmação no teclado deste computador.")
 	}
@@ -82,6 +89,9 @@ func (r *Runner) inventory(ctx context.Context) error {
 }
 
 func (r *Runner) execute(ctx context.Context, p Plan) (string, error) {
+	if isDiagnosticKind(p.Kind) {
+		return r.executeDiagnostic(ctx, p)
+	}
 	if p.Kind == "INVENTORY" {
 		return "Inventário atualizado", r.inventory(ctx)
 	}
@@ -524,6 +534,12 @@ func Run(ctx context.Context, options Options) error {
 			}
 			details, runErr := r.execute(ctx, p)
 			message := "Concluído"
+			if isDiagnosticKind(p.Kind) {
+				var diagnostic DiagnosticResult
+				if json.Unmarshal([]byte(details), &diagnostic) == nil {
+					message = "Diagnóstico: " + diagnostic.Outcome
+				}
+			}
 			if runErr != nil {
 				message = runErr.Error()
 				fmt.Fprintln(options.Output, "Falha na tarefa:", message)

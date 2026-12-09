@@ -30,7 +30,7 @@ public sealed record Identity(string DeviceId);
 public sealed record SignedAssignment(string Payload, string Signature);
 public sealed record JobPlan(string Id, string Kind, string DeviceId, string DiskFingerprint, string DiskPath,
     long DiskSizeBytes, int LogicalSectorBytes, string ImageId, string Challenge, DateTimeOffset ExpiresAtUtc, bool Consent,
-    FileRequest? File = null, RescueBootOptions? RescueBoot = null);
+    FileRequest? File = null, RescueBootOptions? RescueBoot = null, DiagnosticPlan? Diagnostic = null);
 public sealed record RescueBootOptions(string LoaderSha256, long LoaderSizeBytes, string Script, string Ticket, bool UnattendedWrite, int RebootDelaySeconds = 30);
 public sealed record JobResult(bool Success, string Message, string Details);
 public sealed record JobProgress(string Phase, long BytesProcessed, long BytesTotal);

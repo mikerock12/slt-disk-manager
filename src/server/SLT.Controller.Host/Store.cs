@@ -11,15 +11,21 @@ public sealed class Store : IDisposable
         Directory.CreateDirectory(directory);
         connection = new SqliteConnection($"Data Source={Path.Combine(directory, "controller.db")};Pooling=False");
         connection.Open();
-        Execute("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL; " +
-            "CREATE TABLE IF NOT EXISTS documents(kind TEXT NOT NULL,id TEXT NOT NULL,json TEXT NOT NULL,PRIMARY KEY(kind,id));" +
+        Execute("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL;");
+        using var migration = connection.BeginTransaction();
+        Execute("CREATE TABLE IF NOT EXISTS documents(kind TEXT NOT NULL,id TEXT NOT NULL,json TEXT NOT NULL,PRIMARY KEY(kind,id));" +
             "CREATE TABLE IF NOT EXISTS credentials(device_id TEXT PRIMARY KEY,thumbprint TEXT NOT NULL UNIQUE);" +
             // A renewed certificate waits here until the client first uses it; the current one stays valid meanwhile.
             "CREATE TABLE IF NOT EXISTS pending_credentials(thumbprint TEXT PRIMARY KEY,device_id TEXT NOT NULL);" +
             "CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,json TEXT NOT NULL);" +
-            "CREATE TABLE IF NOT EXISTS transfer_chunks(transfer_id TEXT NOT NULL,file_id TEXT NOT NULL,sequence INTEGER NOT NULL,offset_bytes INTEGER NOT NULL,size_bytes INTEGER NOT NULL,sha256 TEXT NOT NULL,PRIMARY KEY(transfer_id,file_id,sequence)); PRAGMA user_version=2;");
+            "CREATE TABLE IF NOT EXISTS transfer_chunks(transfer_id TEXT NOT NULL,file_id TEXT NOT NULL,sequence INTEGER NOT NULL,offset_bytes INTEGER NOT NULL,size_bytes INTEGER NOT NULL,sha256 TEXT NOT NULL,PRIMARY KEY(transfer_id,file_id,sequence));" +
+            "CREATE TABLE IF NOT EXISTS diagnostic_samples(run_id TEXT NOT NULL,sequence INTEGER NOT NULL,metric_id TEXT NOT NULL,captured_at TEXT NOT NULL,json TEXT NOT NULL,PRIMARY KEY(run_id,sequence));" +
+            "CREATE INDEX IF NOT EXISTS diagnostic_samples_metric_time ON diagnostic_samples(run_id,metric_id,captured_at);" +
+            "CREATE TABLE IF NOT EXISTS diagnostic_batches(batch_id TEXT PRIMARY KEY,job_id TEXT NOT NULL,hash TEXT NOT NULL,created_at TEXT NOT NULL);" +
+            "PRAGMA user_version=3;", migration);
+        migration.Commit();
     }
-    private void Execute(string sql) { using var c = connection.CreateCommand(); c.CommandText = sql; c.ExecuteNonQuery(); }
+    private void Execute(string sql, SqliteTransaction? transaction = null) { using var c = connection.CreateCommand(); c.Transaction = transaction; c.CommandText = sql; c.ExecuteNonQuery(); }
     public void Put<T>(string kind, string id, T value)
     {
         using var c = connection.CreateCommand();
@@ -127,6 +133,69 @@ public sealed class Store : IDisposable
             c.Parameters.AddWithValue("$t",transferId);c.Parameters.AddWithValue("$f",fileId);c.Parameters.AddWithValue("$s",chunk.Sequence);
             c.Parameters.AddWithValue("$o",chunk.OffsetBytes);c.Parameters.AddWithValue("$n",chunk.SizeBytes);c.Parameters.AddWithValue("$h",chunk.Sha256);c.ExecuteNonQuery(); }
         transaction.Commit();
+    }
+    public bool AddDiagnosticBatch(DiagnosticBatch batch)
+    {
+        var hash = Wire.Hash(Wire.Serialize(batch));
+        using var transaction = connection.BeginTransaction();
+        using (var existing = connection.CreateCommand())
+        {
+            existing.Transaction = transaction; existing.CommandText = "SELECT hash FROM diagnostic_batches WHERE batch_id=$id";
+            existing.Parameters.AddWithValue("$id", batch.BatchId);
+            if (existing.ExecuteScalar() is string previous)
+            {
+                if (!Controller.SafeEquals(previous, hash)) throw new ApiException(409, "Lote de diagnóstico repetido com conteúdo divergente.");
+                transaction.Commit(); return false;
+            }
+        }
+        foreach (var sample in batch.Samples)
+        {
+            using var c = connection.CreateCommand(); c.Transaction = transaction;
+            c.CommandText = "INSERT INTO diagnostic_samples(run_id,sequence,metric_id,captured_at,json) VALUES($run,$sequence,$metric,$captured,$json)";
+            c.Parameters.AddWithValue("$run", sample.RunId); c.Parameters.AddWithValue("$sequence", sample.Sequence);
+            c.Parameters.AddWithValue("$metric", sample.MetricId); c.Parameters.AddWithValue("$captured", sample.CapturedAtUtc.ToString("O"));
+            c.Parameters.AddWithValue("$json", Wire.Serialize(sample)); c.ExecuteNonQuery();
+        }
+        using (var c = connection.CreateCommand())
+        {
+            c.Transaction = transaction; c.CommandText = "INSERT INTO diagnostic_batches(batch_id,job_id,hash,created_at) VALUES($id,$job,$hash,$created)";
+            c.Parameters.AddWithValue("$id", batch.BatchId); c.Parameters.AddWithValue("$job", batch.JobId);
+            c.Parameters.AddWithValue("$hash", hash); c.Parameters.AddWithValue("$created", DateTimeOffset.UtcNow.ToString("O")); c.ExecuteNonQuery();
+        }
+        transaction.Commit(); return true;
+    }
+    public List<DiagnosticSample> DiagnosticSamples(string runId, string[]? metricIds = null, int limit = 20000)
+    {
+        using var c = connection.CreateCommand();
+        c.CommandText = "SELECT json FROM diagnostic_samples WHERE run_id=$run ORDER BY sequence LIMIT $limit";
+        c.Parameters.AddWithValue("$run", runId); c.Parameters.AddWithValue("$limit", limit);
+        using var reader = c.ExecuteReader(); var rows = new List<DiagnosticSample>();
+        while (reader.Read())
+        {
+            var sample = Wire.Read<DiagnosticSample>(reader.GetString(0));
+            if (metricIds == null || metricIds.Length == 0 || metricIds.Contains(sample.MetricId)) rows.Add(sample);
+        }
+        return rows;
+    }
+    public int DiagnosticSampleCount(string runId)
+    {
+        using var c = connection.CreateCommand(); c.CommandText = "SELECT COUNT(*) FROM diagnostic_samples WHERE run_id=$run";
+        c.Parameters.AddWithValue("$run", runId); return Convert.ToInt32(c.ExecuteScalar());
+    }
+    public long DiagnosticBytes()
+    {
+        using var c = connection.CreateCommand(); c.CommandText = "SELECT COALESCE(SUM(LENGTH(json)),0) FROM diagnostic_samples";
+        return Convert.ToInt64(c.ExecuteScalar());
+    }
+    public void DeleteDiagnosticSamplesBefore(string runId, DateTimeOffset cutoff)
+    {
+        using var c = connection.CreateCommand(); c.CommandText = "DELETE FROM diagnostic_samples WHERE run_id=$run AND captured_at < $cutoff";
+        c.Parameters.AddWithValue("$run", runId); c.Parameters.AddWithValue("$cutoff", cutoff.ToString("O")); c.ExecuteNonQuery();
+    }
+    public void Delete(string kind, string id)
+    {
+        using var c = connection.CreateCommand(); c.CommandText = "DELETE FROM documents WHERE kind=$kind AND id=$id";
+        c.Parameters.AddWithValue("$kind", kind); c.Parameters.AddWithValue("$id", id); c.ExecuteNonQuery();
     }
     public void Dispose() => connection.Dispose();
 }
