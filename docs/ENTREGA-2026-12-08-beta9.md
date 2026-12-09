@@ -86,3 +86,16 @@ A matriz completa e as tentativas estão em `docs/AI-HOST-COMPATIBILITY.md`.
 - Release/CI/portal/backup são registrados somente após sua execução e verificação.
 
 Comandos de operação, revogação, recuperação manual e roteiro Acer: `docs/DIAGNOSTICO-REMOTO-IA.md`.
+
+## Publicação verificada
+
+- PR: https://github.com/mikerock12/slt-disk-manager/pull/22 — merge `9b8ba3f3a9f7bdaad5abb7c0fad05521a6df9ab5`.
+- CI final do PR e da `main`, incluindo Build/ISO/PXE: SUCCESS (`48211016457`, `48211016501`, `48214693147`, `48214693074`).
+- Release: https://github.com/mikerock12/slt-disk-manager/releases/tag/v0.1.0-beta.9 — 11 assets.
+- `scripts/verify-release.py`: tamanhos e SHA-256 iguais aos digests do GitHub; ZIP portátil com 1739 entradas e Netboot com 16, CRC íntegro; agentes Rescue/WinPE com revisão `9b8ba3f` e `modified=false`.
+- Servidor: 160.062.628 bytes, SHA-256 `2bc6e2a925e5b6b8699bf03699cd98608370769fae0a08b58064c5a5691dc0e0`.
+- Cliente: 39.091.975 bytes, SHA-256 `03adbf7ef30a78a347cda4a10f03e172d6d33906374895109a5613913f4e1d52`.
+- Portal: PR132 merge `a8f20ed`, Worker `647df949-b636-4586-ab86-3db3db42708c`; 70/70 testes/build/dry-run no deploy. Produção com páginas/catálogo beta.9, APIs com tamanhos/hashes exatos, dois downloads 302, privado 401 e app concorrente preservado.
+- Revisão independente final: nenhum bypass remanescente nos quatro achados corrigidos; Controller 331/331, diagnóstico 54/54.
+
+O backup privado e seu teste de restauração são registrados separadamente após a execução.
