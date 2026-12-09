@@ -286,6 +286,7 @@ type winPERunner struct {
 	client             *Client
 	deviceID, firmware string
 	protected          []string
+	diagnostics        *winPEDiagnosticBackend
 }
 
 func (r *winPERunner) inventory(ctx context.Context) error {
@@ -295,6 +296,9 @@ func (r *winPERunner) inventory(ctx context.Context) error {
 	}
 	hostname, _ := os.Hostname()
 	caps := []string{"INVENTORY"}
+	if r.diagnostics != nil {
+		caps = append(caps, r.diagnostics.Capabilities()...)
+	}
 	if r.options.AllowDeployment && r.options.ScratchDir != "" {
 		caps = append(caps, "DEPLOY_WINDOWS")
 	}
@@ -606,6 +610,7 @@ func RunWinPE(ctx context.Context, options WinPEOptions) error {
 		return err
 	}
 	r := winPERunner{options: options, platform: platform, client: client, deviceID: id, firmware: firmware, protected: []string{options.StateDir, options.ScratchDir, exe, options.BootsectPath}}
+	r.diagnostics = newWinPEDiagnosticBackend(platform, firmware, r.protected)
 	for {
 		if err = r.inventory(ctx); err != nil {
 			return err
@@ -628,6 +633,8 @@ func RunWinPE(ctx context.Context, options WinPEOptions) error {
 			if p.Kind == "INVENTORY" {
 				runErr = r.inventory(ctx)
 				details = "Inventário WinPE atualizado"
+			} else if isDiagnosticKind(p.Kind) {
+				details, runErr = executeDiagnosticWithClient(ctx, p, r.diagnostics, client, r.report)
 			} else if p.Kind == "DEPLOY_WINDOWS" {
 				details, runErr = r.deploy(ctx, p)
 			} else if p.Kind == "CONVERT_GPT" {
@@ -638,6 +645,11 @@ func RunWinPE(ctx context.Context, options WinPEOptions) error {
 			message := "Imagem Windows aplicada; boot/OOBE ainda não validados"
 			if p.Kind == "INVENTORY" {
 				message = "Inventário atualizado"
+			} else if isDiagnosticKind(p.Kind) {
+				var diagnostic DiagnosticResult
+				if json.Unmarshal([]byte(details), &diagnostic) == nil {
+					message = "Diagnóstico: " + diagnostic.Outcome
+				}
 			} else if p.Kind == "CONVERT_GPT" {
 				message = "Disco convertido para GPT/UEFI; boot pendente de validação"
 			}

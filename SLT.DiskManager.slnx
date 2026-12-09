@@ -13,9 +13,13 @@
   <Folder Name="/src/windows-agent/">
     <Project Path="src/windows-agent/SLT.WindowsAgent/SLT.WindowsAgent.csproj" />
   </Folder>
+  <Folder Name="/src/ai-bridge/">
+    <Project Path="src/ai-bridge/SLT.AiBridge.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="src/network-boot/tests/SLT.NetworkBoot.Tests/SLT.NetworkBoot.Tests.csproj" />
     <Project Path="tests/SLT.Controller.Tests/SLT.Controller.Tests.csproj" />
     <Project Path="tests/SLT.WindowsAgent.Tests/SLT.WindowsAgent.Tests.csproj" />
+    <Project Path="tests/SLT.AiBridge.Tests/SLT.AiBridge.Tests.csproj" />
   </Folder>
 </Solution>

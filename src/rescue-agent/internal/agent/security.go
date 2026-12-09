@@ -46,9 +46,19 @@ func VerifyAssignment(s SignedAssignment, certificate *x509.Certificate, deviceI
 		return p, errors.New("plano expirado ou validade excessiva")
 	}
 	switch p.Kind {
-	case "INVENTORY", "SMART", "CAPTURE", "RESTORE", "DEPLOY_WINDOWS", "DEPLOY_LINUX", "CONVERT_GPT", "FORMAT_DISK":
+	case "INVENTORY", "SMART", "CAPTURE", "RESTORE", "DEPLOY_WINDOWS", "DEPLOY_LINUX", "CONVERT_GPT", "FORMAT_DISK",
+		DiagnosticInventoryJob, DiagnosticSampleJob, DiagnosticPowerJob, DiagnosticEventsJob:
 	default:
 		return p, errors.New("tipo de tarefa não permitido")
+	}
+	if isDiagnosticKind(p.Kind) {
+		if err := validateDiagnosticPlan(p); err != nil {
+			return p, err
+		}
+		return p, nil
+	}
+	if p.Diagnostic != nil {
+		return p, errors.New("plano de diagnóstico em tipo de job diferente")
 	}
 	if p.Kind != "INVENTORY" && (p.DiskFingerprint == "" || p.DiskPath == "" || p.DiskSizeBytes <= 0) {
 		return p, errors.New("identidade do disco incompleta")

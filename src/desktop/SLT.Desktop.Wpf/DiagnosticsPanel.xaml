@@ -1,0 +1,137 @@
+<UserControl x:Class="SLT.Desktop.DiagnosticsPanel"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:local="clr-namespace:SLT.Desktop">
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <DockPanel Margin="0,0,0,8">
+   <Button x:Name="RefreshButton" DockPanel.Dock="Right" Content="Atualizar diagnósticos" Style="{StaticResource SecondaryButton}" Click="Refresh_Click"/>
+   <StackPanel>
+    <TextBlock Text="Diagnóstico remoto e IA" Style="{StaticResource PageTitle}" Margin="0"/>
+    <TextBlock Text="Leitura real, local e sem IA obrigatória. Nenhum sensor é consultado só por abrir esta página." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+   </StackPanel>
+  </DockPanel>
+  <Border Grid.Row="1" Background="{StaticResource PanelBrush}" Padding="12,8" Margin="0,0,0,10">
+   <TextBlock x:Name="Status" Text="Conecte ao Controller para consultar sessões e execuções. A atualização não inicia coletas." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+  </Border>
+  <TabControl x:Name="Sections" Grid.Row="2" TabStripPlacement="Top" Padding="12">
+   <TabItem Header="Visão geral e execuções">
+    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+     <Border Style="{StaticResource Card}" Margin="0,0,0,14"><StackPanel>
+      <TextBlock Text="Novo diagnóstico nativo — sem IA" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+      <TextBlock Text="Executa somente coletas leves e de leitura. O Controller ainda valida consentimento, capacidades, prioridade e prazo." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+      <Grid>
+       <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="2*"/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+       <StackPanel Margin="0,0,10,8"><TextBlock Text="Dispositivo pareado" Style="{StaticResource Caption}"/><ComboBox x:Name="RunDevice" DisplayMemberPath="Label" SelectionChanged="RunDevice_SelectionChanged"/></StackPanel>
+       <StackPanel Grid.Column="1" Margin="0,0,10,8"><TextBlock Text="Perfil de leitura" Style="{StaticResource Caption}"/><ComboBox x:Name="RunProfile" SelectedIndex="0" SelectionChanged="RunProfile_SelectionChanged">
+        <ComboBoxItem Content="Saúde geral" Tag="general_health"/><ComboBoxItem Content="Temperatura em repouso" Tag="thermal_idle"/>
+        <ComboBoxItem Content="Eficiência de energia" Tag="power_efficiency"/><ComboBoxItem Content="GPU em repouso (fase explícita)" Tag="gpu_idle"/>
+        <ComboBoxItem Content="Desempenho" Tag="performance"/><ComboBoxItem Content="Estabilidade" Tag="stability"/>
+        <ComboBoxItem Content="Saúde do armazenamento" Tag="storage_health"/><ComboBoxItem Content="Personalizado somente leitura" Tag="custom_readonly"/>
+       </ComboBox></StackPanel>
+       <StackPanel Grid.Column="2" Margin="0,0,10,8"><TextBlock Text="Duração (segundos)" Style="{StaticResource Caption}"/><TextBox x:Name="RunDuration" Text="120"/></StackPanel>
+       <StackPanel Grid.Column="3" Margin="0,0,0,8"><TextBlock Text="Intervalo (ms)" Style="{StaticResource Caption}"/><TextBox x:Name="RunInterval" Text="2000"/></StackPanel>
+      </Grid>
+      <TextBlock x:Name="RunDeviceCapabilities" Text="Selecione um dispositivo para conferir suas capacidades anunciadas." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+      <CheckBox x:Name="RunConsent" Content="Tenho autorização do responsável para executar este diagnóstico de leitura no dispositivo selecionado." IsChecked="False" Margin="0,0,0,12"/>
+      <WrapPanel><Button x:Name="StartRunButton" Content="Iniciar diagnóstico de leitura" Click="StartRun_Click"/><Button x:Name="CancelRunButton" Content="Cancelar execução selecionada…" Style="{StaticResource SecondaryButton}" Click="CancelRun_Click"/></WrapPanel>
+     </StackPanel></Border>
+     <TextBlock Text="Execuções reais" Style="{StaticResource SectionTitle}"/>
+     <DataGrid x:Name="Runs" Height="190" SelectionChanged="Runs_SelectionChanged" Margin="0,0,0,12"><DataGrid.Columns>
+      <DataGridTextColumn Header="Criada em" Binding="{Binding Created}" Width="130"/><DataGridTextColumn Header="Dispositivo" Binding="{Binding DeviceLabel}" Width="*" MinWidth="150"/>
+      <DataGridTextColumn Header="Perfil" Binding="{Binding ProfileLabel}" Width="180"/><DataGridTextColumn Header="Estado" Binding="{Binding StateLabel}" Width="150"/>
+      <DataGridTextColumn Header="Etapas" Binding="{Binding Progress}" Width="190"/><DataGridTextColumn Header="Origem" Binding="{Binding Origin}" Width="80"/>
+     </DataGrid.Columns></DataGrid>
+     <WrapPanel Margin="0,0,0,12"><Button x:Name="LoadMetricsButton" Content="Carregar métricas da execução" Style="{StaticResource SecondaryButton}" Click="LoadMetrics_Click"/><Button Content="Ver inventário, avisos e limitações" Style="{StaticResource SecondaryButton}" Click="RunDetails_Click"/></WrapPanel>
+     <TextBlock x:Name="RunSummary" Text="Selecione uma execução. Dados indisponíveis permanecem ausentes, nunca viram zero." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12"/>
+     <Grid Margin="0,0,0,12"><Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+      <DataGrid x:Name="Sensors" Height="170" Margin="0,0,10,0"><DataGrid.Columns>
+       <DataGridTextColumn Header="Sensor" Binding="{Binding Label}" Width="*" MinWidth="130"/><DataGridTextColumn Header="Métrica" Binding="{Binding MetricId}" Width="140"/>
+       <DataGridTextColumn Header="Estado" Binding="{Binding Availability}" Width="105"/><DataGridTextColumn Header="Fonte / motivo" Binding="{Binding Details}" Width="180"/>
+      </DataGrid.Columns></DataGrid>
+      <DataGrid x:Name="Findings" Grid.Column="1" Height="170"><DataGrid.Columns>
+       <DataGridTextColumn Header="Achado / hipótese" Binding="{Binding Title}" Width="*" MinWidth="160"/><DataGridTextColumn Header="Severidade" Binding="{Binding Severity}" Width="100"/>
+       <DataGridTextColumn Header="Classificação" Binding="{Binding Classification}" Width="105"/><DataGridTextColumn Header="Evidências" Binding="{Binding Evidence}" Width="180"/>
+       <DataGridTextColumn Header="Dados ausentes" Binding="{Binding Missing}" Width="180"/>
+      </DataGrid.Columns></DataGrid>
+     </Grid>
+     <DockPanel Margin="0,0,0,6"><ComboBox x:Name="MetricChoice" DockPanel.Dock="Right" Width="300" DisplayMemberPath="MetricId" SelectionChanged="MetricChoice_SelectionChanged"/><TextBlock Text="Métrica temporal (uma unidade e escala por gráfico)" Style="{StaticResource SectionTitle}" Margin="0"/></DockPanel>
+     <local:DiagnosticChart x:Name="MetricsChart" Height="270" MinWidth="500" Margin="0,0,0,6"/>
+     <TextBlock x:Name="MetricsSummary" Text="Nenhuma métrica carregada. Use o botão acima para consultar amostras já recebidas pelo Controller." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,14"/>
+    </StackPanel></ScrollViewer>
+   </TabItem>
+
+   <TabItem Header="Sessões de IA">
+    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+     <Border Style="{StaticResource Card}" Margin="0,0,0,14"><StackPanel>
+      <TextBlock Text="Criar sessão local com privilégio mínimo" Style="{StaticResource SectionTitle}"/>
+      <TextBlock Text="Padrão: 60 minutos, um dispositivo, leitura e diagnóstico leve. A credencial volta uma única vez e é gravada com DPAPI CurrentUser e ACL privada; ela nunca aparece na tela ou nas configurações." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12"/>
+      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="2*"/><ColumnDefinition/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+       <StackPanel Margin="0,0,10,8"><TextBlock Text="Único dispositivo autorizado" Style="{StaticResource Caption}"/><ComboBox x:Name="SessionDevice" DisplayMemberPath="Label" SelectionChanged="SessionDevice_SelectionChanged"/></StackPanel>
+       <StackPanel Grid.Column="1" Margin="0,0,10,8"><TextBlock Text="Operador local" Style="{StaticResource Caption}"/><TextBox x:Name="SessionOperator"/></StackPanel>
+       <StackPanel Grid.Column="2" Margin="0,0,10,8"><TextBlock Text="Duração (min; máx. 480)" Style="{StaticResource Caption}"/><TextBox x:Name="SessionDuration" Text="60"/></StackPanel>
+       <StackPanel Grid.Column="3" Margin="0,0,0,8"><TextBlock Text="Integração" Style="{StaticResource Caption}"/><ComboBox x:Name="SessionIntegration" SelectedIndex="0"><ComboBoxItem Content="Codex" Tag="CODEX"/><ComboBoxItem Content="Claude Code" Tag="CLAUDE_CODE"/><ComboBoxItem Content="Gemini" Tag="GEMINI"/><ComboBoxItem Content="Grok" Tag="GROK"/><ComboBoxItem Content="Outro / MCP genérico" Tag="GENERIC_MCP"/></ComboBox></StackPanel>
+      </Grid>
+      <TextBlock Text="Finalidade obrigatória" Style="{StaticResource Caption}"/><TextBox x:Name="SessionPurpose" MaxLength="500" Margin="0,0,0,10"/>
+      <TextBlock Text="Escopos (nenhum permite aprovação ou execução arbitrária)" Style="{StaticResource Caption}"/>
+      <WrapPanel Margin="0,0,0,8">
+       <CheckBox x:Name="ScopeInventory" Content="Inventário" Tag="inventory:read" IsChecked="True" Margin="0,0,14,6"/><CheckBox x:Name="ScopePower" Content="Energia" Tag="power:read" IsChecked="True" Margin="0,0,14,6"/>
+       <CheckBox x:Name="ScopeSensors" Content="Sensores" Tag="sensors:read" IsChecked="True" Margin="0,0,14,6"/><CheckBox x:Name="ScopeRun" Content="Diagnóstico leve" Tag="diagnostics:run" IsChecked="True" Margin="0,0,14,6"/>
+       <CheckBox x:Name="ScopeJobs" Content="Consultar tarefas" Tag="jobs:read" IsChecked="True" Margin="0,0,14,6"/><CheckBox x:Name="ScopeCancel" Content="Cancelar coleta" Tag="jobs:cancel" IsChecked="True" Margin="0,0,14,6"/>
+       <CheckBox x:Name="ScopeMetrics" Content="Métricas" Tag="metrics:read" IsChecked="True" Margin="0,0,14,6"/><CheckBox x:Name="ScopeProcesses" Content="Resumo de processos" Tag="processes:read" IsChecked="True" Margin="0,0,14,6"/>
+       <CheckBox x:Name="ScopeEvents" Content="Resumo de eventos" Tag="events:read" IsChecked="True" Margin="0,0,14,6"/><CheckBox x:Name="ScopeFindings" Content="Achados" Tag="findings:read" IsChecked="True" Margin="0,0,14,6"/>
+       <CheckBox x:Name="ScopeReports" Content="Relatórios" Tag="reports:read" IsChecked="True" Margin="0,0,14,6"/><CheckBox x:Name="ScopePropose" Content="Somente propor ações" Tag="actions:propose" IsChecked="False" Margin="0,0,14,6"/>
+      </WrapPanel>
+      <TextBlock Text="Política: LOCAL_ONLY. O painel não faz upload; revisar/exportar para um host externo é uma ação manual do operador." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+      <CheckBox x:Name="SessionConsent" Content="Registro que o responsável autorizou esta finalidade, este dispositivo, estes escopos e este prazo." IsChecked="False" Margin="0,0,0,12"/>
+      <Button x:Name="CreateSessionButton" Content="Criar sessão e proteger credencial" HorizontalAlignment="Left" Click="CreateSession_Click"/>
+     </StackPanel></Border>
+     <TextBlock Text="Sessões e estados informados pelo Controller" Style="{StaticResource SectionTitle}"/>
+     <DataGrid x:Name="Sessions" Height="180" SelectionChanged="Sessions_SelectionChanged" Margin="0,0,0,10"><DataGrid.Columns>
+      <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="280"/><DataGridTextColumn Header="Integração" Binding="{Binding Integration}" Width="130"/>
+      <DataGridTextColumn Header="Estado" Binding="{Binding StatusLabel}" Width="130"/><DataGridTextColumn Header="Expira em" Binding="{Binding Expires}" Width="170"/>
+      <DataGridTextColumn Header="Dispositivo autorizado" Binding="{Binding DeviceLabel}" Width="*" MinWidth="180"/>
+     </DataGrid.Columns></DataGrid>
+     <WrapPanel Margin="0,0,0,8"><Button x:Name="RenewSessionButton" Content="Renovar por 60 minutos" Style="{StaticResource SecondaryButton}" Click="RenewSession_Click"/><Button x:Name="RevokeSessionButton" Content="Encerrar sessão IA e revogar…" Style="{StaticResource DangerButton}" Click="RevokeSession_Click"/></WrapPanel>
+     <TextBlock x:Name="CredentialStatus" Text="Nenhuma sessão selecionada. O segredo nunca é exibido nem copiado." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+     <TextBlock Text="Onboarding MCP / CLI sanitizado" Style="{StaticResource SectionTitle}"/>
+     <TextBlock Text="Todas as marcas permanecem NOT_TESTED até uma chamada real com versão registrada. A sintaxe é um ponto de partida; nenhuma configuração global de terceiros é alterada." TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"/>
+     <TabControl x:Name="IntegrationTabs" TabStripPlacement="Top" Padding="8" Margin="0,0,0,8">
+      <TabItem Header="Codex"><TextBox x:Name="GuideCodex" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MinHeight="260"/></TabItem>
+      <TabItem Header="Claude Code"><TextBox x:Name="GuideClaude" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MinHeight="260"/></TabItem>
+      <TabItem Header="Gemini"><TextBox x:Name="GuideGemini" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MinHeight="260"/></TabItem>
+      <TabItem Header="Grok"><TextBox x:Name="GuideGrok" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MinHeight="260"/></TabItem>
+      <TabItem Header="Outro"><TextBox x:Name="GuideOther" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MinHeight="260"/></TabItem>
+     </TabControl>
+     <Button x:Name="CopyGuideButton" Content="Copiar configuração sanitizada (sem credencial)" HorizontalAlignment="Left" Style="{StaticResource SecondaryButton}" Click="CopyGuide_Click" Margin="0,0,0,12"/>
+    </StackPanel></ScrollViewer>
+   </TabItem>
+
+   <TabItem Header="Propostas">
+    <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="220"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+     <StackPanel><TextBlock Text="Propostas da IA — ação humana obrigatória" Style="{StaticResource PageTitle}"/><TextBlock Text="A IA não aprova nem executa. A edição do payload invalida a aprovação. Rejeição, cancelamento e revogação nunca significam rollback concluído sem recibo do agente." Style="{StaticResource PageHint}"/></StackPanel>
+     <DataGrid x:Name="Proposals" Grid.Row="1" SelectionChanged="Proposals_SelectionChanged"><DataGrid.Columns>
+      <DataGridTextColumn Header="Criada em" Binding="{Binding Created}" Width="135"/><DataGridTextColumn Header="Dispositivo" Binding="{Binding DeviceLabel}" Width="*" MinWidth="150"/>
+      <DataGridTextColumn Header="Ação" Binding="{Binding ActionLabel}" Width="230"/><DataGridTextColumn Header="Estado" Binding="{Binding StateLabel}" Width="170"/>
+      <DataGridTextColumn Header="Rollback" Binding="{Binding RollbackLabel}" Width="190"/>
+     </DataGrid.Columns></DataGrid>
+     <WrapPanel Grid.Row="2" Margin="0,12"><Button x:Name="ApproveProposalButton" Content="Revisar diff e aprovar…" Click="ApproveProposal_Click"/><Button x:Name="RejectProposalButton" Content="Rejeitar com motivo…" Style="{StaticResource SecondaryButton}" Click="RejectProposal_Click"/><Button x:Name="RefreshProposalButton" Content="Atualizar estado / rollback" Style="{StaticResource SecondaryButton}" Click="RefreshProposal_Click"/><Button Content="Propor teste de boost sem IA…" Style="{StaticResource SecondaryButton}" Click="ProposeNative_Click"/><Button Content="Importar proposta JSON…" Style="{StaticResource SecondaryButton}" Click="ImportProposal_Click"/></WrapPanel>
+     <Grid Grid.Row="3"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <StackPanel Margin="0,0,8,0"><TextBlock Text="Motivo e evidências" Style="{StaticResource Caption}"/><TextBox x:Name="ProposalReason" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MinHeight="120"/><TextBlock Text="Risco e rollback" Style="{StaticResource Caption}" Margin="0,10,0,6"/><TextBox x:Name="ProposalRisk" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MinHeight="110"/></StackPanel>
+      <StackPanel Grid.Column="1" Margin="8,0,0,0"><TextBlock Text="Antes / depois (payload exato)" Style="{StaticResource Caption}"/><TextBox x:Name="ProposalDiff" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="Consolas" FontSize="12.5" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="240"/></StackPanel>
+     </Grid>
+    </Grid>
+   </TabItem>
+
+   <TabItem Header="Relatórios">
+    <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <StackPanel><TextBlock Text="Relatórios técnicos e evidências" Style="{StaticResource PageTitle}"/><TextBlock Text="A prévia e os arquivos vêm do endpoint real do Controller. JSON preserva a estrutura; CSV contém métricas; HTML é autocontido e sanitizado. Revise dados antes de compartilhar. Não há upload automático nem envio ao Google Drive, GitHub ou fornecedor de IA." Style="{StaticResource PageHint}"/></StackPanel>
+     <WrapPanel Grid.Row="1" Margin="0,0,0,12"><ComboBox x:Name="ReportRun" Width="510" DisplayMemberPath="ReportLabel" Margin="0,0,12,8"/><ComboBox x:Name="ReportFormat" SelectedIndex="0" Width="180" Margin="0,0,12,8"><ComboBoxItem Content="JSON estruturado" Tag="json"/><ComboBoxItem Content="CSV de métricas" Tag="csv"/><ComboBoxItem Content="HTML autocontido" Tag="html"/></ComboBox><Button x:Name="PreviewReportButton" Content="Visualizar relatório" Style="{StaticResource SecondaryButton}" Click="PreviewReport_Click" Margin="0,0,10,8"/><Button x:Name="ExportReportButton" Content="Exportar arquivo…" Click="ExportReport_Click" Margin="0,0,10,8"/><Button Content="Excluir dados desta execução…" Style="{StaticResource DangerButton}" Click="DeleteReport_Click" Margin="0,0,0,8"/></WrapPanel>
+     <WrapPanel Grid.Row="2" VerticalAlignment="Top"><TextBlock Text="Compartilhamento JSON externo:" VerticalAlignment="Center" Margin="0,0,8,8"/><CheckBox x:Name="IncludeSamples" Content="Amostras" IsChecked="False" Margin="0,0,12,8"/><CheckBox x:Name="IncludeEvents" Content="Eventos" IsChecked="False" Margin="0,0,12,8"/><CheckBox x:Name="IncludeActions" Content="Ações e rollback" IsChecked="True" Margin="0,0,12,8"/></WrapPanel>
+     <TextBox x:Name="ReportPreview" Grid.Row="3" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="Consolas" FontSize="12.5" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" MinHeight="320"/>
+     <TextBlock Grid.Row="4" Text="Compartilhamento com LLM externo é manual e pode transmitir os dados exibidos. Ausências, limitações e qualidade das fontes fazem parte do relatório." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,12,0,0"/>
+    </Grid>
+   </TabItem>
+  </TabControl>
+ </Grid>
+</UserControl>

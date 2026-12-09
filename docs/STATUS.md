@@ -1,13 +1,16 @@
 # Matriz de entrega e homologação
 
-Esta é a beta 0.1.0-beta.8 em validação, não o aceite integral da seção 25 da especificação.
-Evidências desta entrega em ENTREGA-2026-11-13-beta8.md; registros anteriores são históricos.
+Esta é a beta 0.1.0-beta.9 em validação, não o aceite integral da seção 25 da especificação.
+Evidências desta entrega em ENTREGA-2026-12-08-beta9.md; registros anteriores são históricos.
 
 | Requisito | Estado nesta entrega | Evidência/limite |
 |---|---|---|
 | Controller Windows + SQLite | Implementado | Build e suite sintética; serviço via script |
 | Desktop WPF | Implementado | Build; API local e confirmação digitada; 27 checks de UI e renderizações XAML sintéticas; hardware pendente |
-| Windows client | Implementado | 42 verificações; inventário/SMART e arquivos com escopos |
+| Windows client | Implementado | 90 verificações; inventário/SMART, diagnóstico, energia e arquivos com escopos; A/B/A e rollback com executores falsos |
+| Diagnóstico remoto e painel sem IA | Implementado (beta.9) | Oito perfis, telemetria real disponível, gráficos, achados e relatórios; 100 checks Desktop e 32 E2E HTTP/mTLS sintéticos; hardware físico pendente |
+| SLT AI Bridge MCP/CLI | Implementado (beta.9) | 90 checks de protocolo/TLS/CLI; Grok discovery real; demais marcas conforme AI-HOST-COMPATIBILITY.md; sem LLM obrigatório |
+| Sessões AI e mudanças reversíveis | Implementado (beta.9) | Credencial hash+DPAPI/ACL, escopo por dispositivo, expiração/revogação, aprovação por hash, journal/readback/A-B-A/rollback; recuperação real em hardware pendente |
 | IP manual/pareamento/revogação | Implementado | HTTPS pinado, CSR e mTLS; certificado do cliente Windows renovado automaticamente |
 | Descoberta na LAN e pareamento por código curto | Implementado (beta.7) | Broadcast UDP 7444 na sub-rede e código de 8 dígitos ligado ao certificado (ADR 003); E2E real cliente↔servidor em loopback; não é mDNS e não atravessa roteadores |
 | Inventário discos/partições | Implementado | Campos indisponíveis são relatados; drivers/permissões variam |
@@ -33,7 +36,7 @@ Evidências desta entrega em ENTREGA-2026-11-13-beta8.md; registros anteriores s
 | Auditoria/plano/locks/anti-replay | Implementado | Registro encadeado; não é WORM nem auditoria externa |
 | Retomada de imagem pela rede | Pendente | Recibo idempotente; queda encerra sem retomar escrita |
 | Criptografia em repouso/retention | Externa/manual | ACLs para chaves; proteger volume e definir política |
-| Instalador EXE Windows | Implementado e testado | Instaladores separados de servidor e cliente; atalhos na área de trabalho, pasta do repositório, atualização de serviço instalado e migração do repositório com SHA256 (beta.7); desinstalação preserva estado e repositório |
+| Instalador EXE Windows | Implementado e testado | Instaladores separados de servidor e cliente; Bridge MCP/CLI autocontido no servidor/portátil; atalhos, atualização de serviço instalado e migração do repositório com SHA256; desinstalação preserva estado e repositório |
 | MSI/assinatura de binários | Pendente | ZIP e instalador Inno disponíveis; sem certificado de assinatura do proprietário |
 | GitHub/CI remoto/PR/merge/destaque | Publicado e fixado | PR1–PR11 mesclados; beta.5.1 (instaladores separados) publicada pelo CI a partir do merge 1200e08 |
 | Backup Google Drive | Concluído e conferido (beta.5.1) | Drive privado: fonte+Git bundle, os nove assets da release com manifesto SHA256 e snapshot do portal; releitura de tamanho/SHA256, tamanhos remotos e permissão só do proprietário conferidos; sem dados de clientes nem mídias |

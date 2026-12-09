@@ -37,6 +37,19 @@ O painel não calcula redimensionamento nem presume que um layout seja suportado
 
 Listagens usam jobs assinados e polling; a interface continua navegável durante a execução. Backups e restaurações aparecem em Tarefas e logs. A verificação de bundles inicia em segundo plano; acompanhe `VERIFYING` até `AVAILABLE` ou `FAILED`. Cópia de arquivos não promete snapshot VSS: alterações durante leitura fazem a operação falhar em vez de anunciar consistência inexistente.
 
+## Diagnóstico remoto e IA (beta.9)
+
+A aba principal reúne execuções, sessões AI, propostas e relatórios. O diagnóstico nativo não
+usa IA. Sessões usam um dispositivo, prazo/escopos e consentimento; credenciais são protegidas
+por DPAPI CurrentUser/ACL e nunca exibidas ou copiadas. O guia MCP/CLI contém só o ID da sessão
+e o caminho local do Bridge.
+
+A UI carrega metadados somente quando visível e não inicia sensores ao abrir. Métricas são
+consultadas sob demanda, preservam null/qualidade/fonte/unidade e usam downsampling com picos.
+A aprovação de proposta exige challenge/consentimento vazios e hash do payload; revogação e
+rollback têm estados separados. Relatórios permitem selecionar seções para compartilhamento
+JSON e exclusão auditada. Consulte `docs/DIAGNOSTICO-REMOTO-IA.md`.
+
 ## Verificações
 
 Compilar com `dotnet build src/desktop/SLT.Desktop.Wpf/SLT.Desktop.Wpf.csproj`. O painel não realiza I/O de disco bruto e não contém motor de operações destrutivas: ele solicita planos ao servidor. A validação de identidade e autorização deve permanecer no servidor e no agente, mesmo que a interface já valide campos.

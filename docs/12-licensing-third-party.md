@@ -45,3 +45,14 @@ documentados não contornam criptografia, Secure Boot nem ativação.
   https://github.com/smartmontools/smartmontools/releases/tag/RELEASE_7_5.
 - O runtime .NET autocontido inclui o runtime C++ que ele usa; o UCRT vem do Windows
   10/11 e é conferido pelo instalador. Nenhum virtualizador é instalado ou necessário.
+
+## Diagnóstico remoto e AI Bridge (beta.9)
+
+- O MCP/CLI usa somente BCL/.NET 10 e implementação própria de JSON-RPC stdio; nenhum SDK ou
+  fornecedor de IA é embutido. A credencial local usa DPAPI do sistema e ACL do usuário.
+- `System.Management` 10.0.0 é usado pelo agente Windows para CIM/WMI, sob os avisos .NET
+  incluídos no pacote. PDH, powrprof, Event Log e powercfg são componentes do Windows.
+- Não há LibreHardwareMonitor, HWiNFO, NVML, drivers OEM, OpenSSH ou binários proprietários de
+  sensores adicionados automaticamente. Smartmontools continua coberto pela seção acima.
+- Hosts de IA, modelos e serviços externos não são redistribuídos. Suas licenças, credenciais,
+  custos e transmissão de dados permanecem fora do pacote SLT e sob responsabilidade do operador.

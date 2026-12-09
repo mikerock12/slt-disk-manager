@@ -56,6 +56,20 @@ public sealed class AgentWorker(AgentOptions options, ILogger<AgentWorker> logge
         var identity = await Enrollment.GetIdentity(resolved, state, message => logger.LogInformation("{Pairing}", message), stoppingToken);
         using var certificate = identity.Certificate;
         using var transport = new PinnedTransport(resolved, certificate);
+        using var diagnostics = DiagnosticJobExecutor.Create(state, resolved);
+        try
+        {
+            foreach (var recovery in await diagnostics.RecoverAll(identity.DeviceId, stoppingToken))
+            {
+                logger.LogWarning("Journal de energia {JobId}: {State} — {Message}", recovery.JobId, recovery.RollbackState, recovery.Message);
+                try { await transport.Post<object>($"/agent/v1/jobs/{Uri.EscapeDataString(recovery.JobId)}/diagnostics/recovery", recovery, stoppingToken); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { logger.LogWarning("Recibo de rollback {JobId} ainda não foi confirmado pelo Controller: {Error}", recovery.JobId, ex.Message); }
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError("Recuperação local de energia incompleta: {Error}. Novas alterações ficam bloqueadas até revisão dos journals.", ex.Message);
+        }
         ServerLocator.Save(state, resolved, "");
         logger.LogInformation("Agente pareado {DeviceId}; servidor {Server}.", identity.DeviceId, resolved.Server);
         var nextRenewalCheck = DateTimeOffset.MinValue;
@@ -80,7 +94,7 @@ public sealed class AgentWorker(AgentOptions options, ILogger<AgentWorker> logge
                         throw new ServerMovedException(resolved.Server!);
                 }
                 var assignment = await transport.Get<SignedAssignment>("/agent/v1/jobs/next", stoppingToken);
-                if (assignment is not null) await Execute(assignment, transport, collector, roots, state, identity.DeviceId, stoppingToken);
+                if (assignment is not null) await Execute(assignment, transport, collector, roots, state, identity.DeviceId, diagnostics, stoppingToken);
                 if (resolved.Once) { lifetime.StopApplication(); return; }
             }
             catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
@@ -131,7 +145,7 @@ public sealed class AgentWorker(AgentOptions options, ILogger<AgentWorker> logge
         try
         {
             var assignment = await transport.Post<SignedAssignment>("/agent/v1/rescue-boot", new { }, ct);
-            await Execute(assignment, transport, null, null, state, deviceId, ct);
+            await Execute(assignment, transport, null, null, state, deviceId, null, ct);
         }
         catch (HttpRequestException ex) when (ex.StatusCode is HttpStatusCode.Conflict)
         {
@@ -144,7 +158,7 @@ public sealed class AgentWorker(AgentOptions options, ILogger<AgentWorker> logge
     }
 
     private async Task Execute(SignedAssignment assignment, PinnedTransport transport, InventoryCollector? collector, FileRootCatalog? roots,
-        SecureState state, string deviceId, CancellationToken ct)
+        SecureState state, string deviceId, DiagnosticJobExecutor? diagnostics, CancellationToken ct)
     {
         var plan = transport.VerifyAssignment(assignment, deviceId, DateTimeOffset.UtcNow);
         var jobPath = "/agent/v1/jobs/" + Uri.EscapeDataString(plan.Id);
@@ -161,7 +175,12 @@ public sealed class AgentWorker(AgentOptions options, ILogger<AgentWorker> logge
         {
             try
             {
-                if (plan.Kind == "REBOOT_RESCUE") result = await RescueBoot.Execute(plan, transport, state, commands, ct);
+                if (DiagnosticKinds.IsDiagnostic(plan.Kind))
+                {
+                    var diagnostic = await (diagnostics ?? throw new InvalidOperationException("Executor de diagnóstico indisponível.")).Execute(plan, deviceId, transport, ct);
+                    result = new(diagnostic.Success, diagnostic.Message, System.Text.Json.JsonSerializer.Serialize(diagnostic.Details, Wire.Json));
+                }
+                else if (plan.Kind == "REBOOT_RESCUE") result = await RescueBoot.Execute(plan, transport, state, commands, ct);
                 else if (plan.Kind.StartsWith("FILE_", StringComparison.Ordinal)) result = await new FileJobExecutor(roots ?? throw new InvalidOperationException("Escopos de arquivos indisponíveis."), transport).Execute(plan, ct);
                 else
                 {
@@ -174,6 +193,10 @@ public sealed class AgentWorker(AgentOptions options, ILogger<AgentWorker> logge
                     }
                     else result = await collector.Smart(plan, current, ct);
                 }
+            }
+            catch (DiagnosticCancelledException ex) when (!ct.IsCancellationRequested)
+            {
+                result = new(false, ex.Message, "CANCELLED");
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {

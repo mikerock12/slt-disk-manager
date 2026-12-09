@@ -5,9 +5,10 @@ using System.Text.Json;
 
 namespace SLT.WindowsAgent;
 
-public sealed class InventoryCollector(AgentOptions options, FileRootCatalog? fileRoots = null)
+public sealed class InventoryCollector(AgentOptions options, FileRootCatalog? fileRoots = null, IDiagnosticCapabilityProvider? diagnosticCapabilities = null)
 {
     private readonly FileRootCatalog roots = fileRoots ?? new FileRootCatalog(options);
+    private readonly IDiagnosticCapabilityProvider diagnostics = diagnosticCapabilities ?? new WindowsDiagnosticCapabilities();
     private sealed record Collected(string Os, DiskInfo[] Disks, string[] Notes);
 
     public async Task<Inventory> Collect(string deviceId, CancellationToken ct)
@@ -25,6 +26,7 @@ public sealed class InventoryCollector(AgentOptions options, FileRootCatalog? fi
         var caps = new List<string> { "INVENTORY" };
         if (options.SmartctlPath is not null) caps.Add("SMART");
         caps.AddRange(roots.Capabilities);
+        caps.AddRange(diagnostics.GetCapabilities());
         var notes = (collected.Notes ?? []).ToList();
         // SLT mode (restart into Rescue without USB) is offered only where it can work; otherwise say why.
         var slt = RescueBoot.Probe();

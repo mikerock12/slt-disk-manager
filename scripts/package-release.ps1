@@ -14,6 +14,7 @@ try {
         server='src/server/SLT.Controller.Host/SLT.Controller.Host.csproj'
         desktop='src/desktop/SLT.Desktop.Wpf/SLT.Desktop.Wpf.csproj'
         client='src/windows-agent/SLT.WindowsAgent/SLT.WindowsAgent.csproj'
+        bridge='src/ai-bridge/SLT.AiBridge.csproj'
     }
     foreach($name in $projects.Keys){
         dotnet publish $projects[$name] -c Release -r win-x64 --self-contained true -o (Join-Path $output $name) --nologo
@@ -51,7 +52,7 @@ try {
     Copy-Item -LiteralPath README.md -Destination $output
     Copy-Item -LiteralPath docs/QUICKSTART.md -Destination $output
     Copy-Item -LiteralPath docs -Destination (Join-Path $output 'docs') -Recurse
-    foreach($document in @('AGENTS.md','contexto.md','SECURITY.md','CHANGELOG.md','SLT_Disk_Manager_Especificacao_Tecnica.md')){Copy-Item -LiteralPath $document -Destination $output}
+    foreach($document in @('AGENTS.md','contexto.md','SECURITY.md','CHANGELOG.md','SLT_Disk_Manager_Especificacao_Tecnica.md','SLT_Disk_Manager_Diagnostico_Remoto_IA_MCP.md')){Copy-Item -LiteralPath $document -Destination $output}
     Copy-Item -LiteralPath LICENSE -Destination $output
     Copy-Item -Path deploy/portable/* -Destination $output -Recurse
     New-Item -ItemType Directory -Path (Join-Path $output 'branding') | Out-Null

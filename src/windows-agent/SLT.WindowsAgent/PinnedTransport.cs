@@ -7,7 +7,7 @@ using System.Text.Json;
 
 namespace SLT.WindowsAgent;
 
-public sealed class PinnedTransport : IDisposable, IFileJobTransport
+public sealed class PinnedTransport : IDisposable, IFileJobTransport, IDiagnosticTransport
 {
     private readonly HttpClient client;
     private readonly string pin;
@@ -106,6 +106,15 @@ public sealed class PinnedTransport : IDisposable, IFileJobTransport
         await EnsureSuccess(response, ct);
         return await response.Content.ReadFromJsonAsync<FileChunk>(Wire.Json, ct) ?? throw new IOException("Recibo de chunk vazio.");
     }
+    public async Task<DiagnosticBatchReceipt> SendBatch(string jobPath, DiagnosticBatch batch, CancellationToken ct)
+    {
+        var receipt = await Post<DiagnosticBatchReceipt>(jobPath + "/diagnostics/samples", batch, ct);
+        if (receipt.BatchId != batch.BatchId || receipt.Total < 0 || receipt.Accepted < 0 || receipt.Accepted > batch.Samples.Length || receipt.Total < receipt.Accepted)
+            throw new IOException("Recibo de lote de diagnóstico inválido.");
+        return receipt;
+    }
+    public async Task<bool> CancellationRequested(string jobPath, CancellationToken ct)
+        => (await Post<ProgressResponse>(jobPath + "/progress", new JobProgress("DIAGNOSTIC", 0, 1), ct)).CancelRequested;
     async Task<FileBundle> IFileJobTransport.Publish(string path, object body, CancellationToken ct) => await Post<FileBundle>(path, body, ct);
     async Task<FileBundle> IFileJobTransport.Manifest(string path, CancellationToken ct) => await Get<FileBundle>(path, ct) ?? throw new IOException("Bundle vazio.");
     async Task<bool> IFileJobTransport.Progress(string path, JobProgress progress, CancellationToken ct) => (await Post<ProgressResponse>(path, progress, ct)).CancelRequested;
@@ -135,8 +144,10 @@ public sealed class PinnedTransport : IDisposable, IFileJobTransport
         if (!Guid.TryParse(plan.Id, out _) || plan.DeviceId != deviceId || !plan.Consent ||
             plan.ExpiresAtUtc <= now || plan.ExpiresAtUtc > now.AddHours(24))
             throw new InvalidOperationException("Plano expirado ou com identidade/autorização inválida.");
-        if (plan.Kind is not ("INVENTORY" or "SMART" or "FILE_LIST" or "FILE_BACKUP" or "FILE_RESTORE" or "REBOOT_RESCUE"))
+        if (plan.Kind is not ("INVENTORY" or "SMART" or "FILE_LIST" or "FILE_BACKUP" or "FILE_RESTORE" or "REBOOT_RESCUE") && !DiagnosticKinds.IsDiagnostic(plan.Kind))
             throw new InvalidOperationException("Tipo de job não permitido no agente Windows.");
+        if (DiagnosticKinds.IsDiagnostic(plan.Kind)) DiagnosticValidation.Validate(plan, deviceId);
+        else if (plan.Diagnostic is not null) throw new InvalidOperationException("Plano de diagnóstico em job de outro tipo.");
         if (plan.Kind == "REBOOT_RESCUE") RescueBoot.ValidateOptions(plan.RescueBoot ?? throw new InvalidOperationException("Reinício em modo SLT sem opções assinadas."));
         else if (plan.RescueBoot is not null) throw new InvalidOperationException("Opções de modo SLT em job de outro tipo.");
         if (plan.Kind.StartsWith("FILE_", StringComparison.Ordinal))
