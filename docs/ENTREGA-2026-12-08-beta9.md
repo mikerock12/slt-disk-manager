@@ -38,7 +38,7 @@ Build Debug e `scripts/test-all.ps1 -Integration` com PowerShell 7: **exit 0**.
 
 | Suíte | Resultado | Escopo |
 |---|---:|---|
-| Controller | 325/325 | Inclui 48 verificações de diagnóstico/sessão/segurança |
+| Controller | 331/331 | Inclui 54 verificações de diagnóstico/sessão/segurança |
 | Windows Agent | 90/90 | Contratos, coletores falsos, SMART, energia, A/B/A e rollback |
 | AI Bridge | 90/90 | CLI/MCP real, TLS, protocolo, cancelamento e códigos |
 | Desktop | 100/100 | XAML, DPAPI/ACL, defaults, gráficos, propostas e relatórios |

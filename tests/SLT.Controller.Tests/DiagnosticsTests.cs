@@ -87,6 +87,20 @@ public static class DiagnosticsTests
             check(proposal.State == "COMPLETED" && proposal.RollbackState == "ROLLED_BACK", "proposal completes only after readback and rollback receipt");
             Reject(() => controller.Diagnostics.ApproveProposal(proposal.Id, new(proposal.Challenge, proposal.PayloadHash)), check, "approval cannot be replayed");
 
+            var standalone = controller.Diagnostics.Propose(authenticated, new(deviceA, "cpu_boost_disable", new(Ac: true, TestDurationSeconds: 10), "Ação sem run de origem", [], null));
+            standalone = controller.Diagnostics.ApproveProposal(standalone.Id, new(standalone.Challenge, standalone.PayloadHash));
+            var standaloneAssignment = controller.Next(deviceA)!;
+            var standalonePlan = ReadPlan(standaloneAssignment);
+            check(db.Get<DiagnosticRun>("diagnostic-run", standalonePlan.Diagnostic!.RunId) == null, "standalone action uses an internal run identifier without inventing a diagnostic run");
+            var standaloneResult = new DiagnosticResult(1, standalonePlan.Diagnostic.RunId, "COMPLETED", Action: actionResult);
+            controller.Result(deviceA, standalonePlan.Id, new(true, "Ação e rollback concluídos", Wire.Serialize(standaloneResult)));
+            check(controller.Diagnostics.GetProposal(standalone.Id).State == "COMPLETED", "proposal without source run reconciles action and rollback");
+            var foreignSession = controller.Diagnostics.CreateSession(new(deviceA, "Outro operador", "Mesmo dispositivo, outra sessão", true, 10));
+            var foreignProposal = standalone with { Id = Guid.NewGuid().ToString(), SessionId = foreignSession.Session.Id, Reason = "foreign-session-action" };
+            db.Put("diagnostic-proposal", foreignProposal.Id, foreignProposal);
+            var isolatedReport = Wire.Serialize(controller.Diagnostics.PanelReport(run.Id));
+            check(isolatedReport.Contains(proposal.Id) && !isolatedReport.Contains(standalone.Id) && !isolatedReport.Contains(foreignProposal.Id) && !isolatedReport.Contains("foreign-session-action"), "report excludes standalone and foreign-session actions on the same device");
+
             var recoveryProposal = controller.Diagnostics.Propose(authenticated, new(deviceA, "cpu_boost_disable", new(Ac: true, TestDurationSeconds: 10), "Recuperação sintética", [], run.Id));
             recoveryProposal = controller.Diagnostics.ApproveProposal(recoveryProposal.Id, new(recoveryProposal.Challenge, recoveryProposal.PayloadHash));
             var recoveryJob = ReadPlan(controller.Next(deviceA)!).Id;
@@ -99,6 +113,10 @@ public static class DiagnosticsTests
 
             var readOnly = controller.Diagnostics.CreateSession(new(deviceA, "Técnico", "Somente inventário autorizado", true, 10, [DiagnosticScopes.Inventory]));
             Reject(() => controller.Diagnostics.Propose(readOnly.Session, new(deviceA, "cpu_boost_disable", new(Ac: true), "Não autorizado", [], run.Id)), check, "read-only scope cannot propose changes");
+            var runOnly = controller.Diagnostics.CreateSession(new(deviceA, "Técnico", "Somente iniciar diagnóstico", true, 10, [DiagnosticScopes.Run]));
+            Reject(() => controller.Diagnostics.StartRun(runOnly.Session, new(deviceA, "general_health", 1, 250)), check, "profile cannot gather inventory power processes or events without their data scopes");
+            var processWithoutSensors = controller.Diagnostics.CreateSession(new(deviceA, "Técnico", "Processos sem sensores", true, 10, [DiagnosticScopes.Run, DiagnosticScopes.Processes]));
+            Reject(() => controller.Diagnostics.StartProcesses(processWithoutSensors.Session, new(deviceA, 1)), check, "process workflow also requires diagnostics run and sensor sampling scopes");
             var expiring = controller.Diagnostics.CreateSession(new(deviceA, "Técnico", "Expiração autorizada", true, 10));
             db.Put("ai-session", expiring.Session.Id, db.Get<AiDiagnosticSession>("ai-session", expiring.Session.Id)! with { ExpiresAtUtc = DateTimeOffset.UtcNow.AddSeconds(-1) });
             Reject(() => controller.Diagnostics.Authenticate("Bearer " + expiring.Credential), check, "expired credential rejected immediately");
@@ -113,6 +131,11 @@ public static class DiagnosticsTests
             var cancelled = controller.Diagnostics.StartRun(authenticated, new(deviceA, "power_efficiency", 1, 250));
             var cancelledJob = controller.Diagnostics.CancelJob(authenticated, cancelled.CurrentJobId!);
             check(cancelledJob.State == "CANCELLED" && controller.Diagnostics.GetRun(cancelled.Id).State == "CANCELLED", "queued cancellation does not claim execution or rollback");
+            var runningCancel = controller.Diagnostics.StartRun(authenticated, new(deviceA, "power_efficiency", 1, 250));
+            var runningJob = ReadPlan(controller.Next(deviceA)!).Id;
+            controller.Diagnostics.CancelJob(authenticated, runningJob);
+            controller.Result(deviceA, runningJob, new(false, "Cancelamento local confirmado", "CANCELLED"));
+            check(controller.Diagnostics.GetRun(runningCancel.Id).State == "CANCELLED", "textual agent cancellation reconciles run without JSON parsing failure");
             controller.Diagnostics.RevokeSession(session.Id);
             Reject(() => controller.Diagnostics.Authenticate("Bearer " + created.Credential), check, "revoked credential rejected immediately");
             Reject(() => controller.Diagnostics.RenewSession(session.Id, 60), check, "revoked session cannot be renewed");

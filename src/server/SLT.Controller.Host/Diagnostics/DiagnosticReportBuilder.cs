@@ -10,7 +10,7 @@ public static class DiagnosticReportBuilder
     {
         var samples = diagnostics.ReportSamples(run.Id);
         var aggregates = diagnostics.Aggregates(run);
-        var proposals = diagnostics.Proposals().Where(p => p.RunId == run.Id || p.DeviceId == run.DeviceId && p.ActionResult != null).ToArray();
+        var proposals = diagnostics.Proposals().Where(p => p.RunId == run.Id).ToArray();
         var pseudonym = "equipamento-" + Wire.Hash(run.DeviceId)[..12];
         return new
         {
@@ -62,7 +62,7 @@ public static class DiagnosticReportBuilder
         html.Append("<h2>Eventos técnicos sanitizados</h2><table><thead><tr><th>Data</th><th>Canal/provedor</th><th>Evento</th><th>Mensagem</th><th>Evidência</th></tr></thead><tbody>");
         foreach (var e in run.Events ?? []) html.Append($"<tr><td>{E(e.TimestampUtc.ToString("O"))}</td><td>{E(e.Channel)} / {E(e.Provider)}</td><td>{E(e.EventId)}</td><td>{E(e.Message)}</td><td>{E(e.EvidenceId)}</td></tr>");
         html.Append("</tbody></table><h2>Ações e restauração</h2><table><thead><tr><th>Ação</th><th>Estado</th><th>Rollback</th><th>Leitura de volta</th><th>Plano original</th></tr></thead><tbody>");
-        foreach (var p in diagnostics.Proposals().Where(p => p.RunId == run.Id || p.DeviceId == run.DeviceId && p.ActionResult != null)) html.Append($"<tr><td>{E(p.ActionId)}</td><td>{E(p.State)}</td><td>{E(p.RollbackState ?? "UNKNOWN")}</td><td>{E(p.ActionResult?.ReadbackVerified.ToString() ?? "UNKNOWN")}</td><td>{E(p.ActionResult?.OriginalSchemeGuid ?? "")}</td></tr>");
+        foreach (var p in diagnostics.Proposals().Where(p => p.RunId == run.Id)) html.Append($"<tr><td>{E(p.ActionId)}</td><td>{E(p.State)}</td><td>{E(p.RollbackState ?? "UNKNOWN")}</td><td>{E(p.ActionResult?.ReadbackVerified.ToString() ?? "UNKNOWN")}</td><td>{E(p.ActionResult?.OriginalSchemeGuid ?? "")}</td></tr>");
         html.Append("</tbody></table><h2>Limitações e privacidade</h2>");
         foreach (var limitation in run.LatestResult?.Limitations ?? []) html.Append($"<p>{E(limitation)}</p>");
         html.Append("<p>Relatório sanitizado. O operador deve revisar antes de compartilhar com inferência externa. Nenhuma análise de IA foi incorporada automaticamente.</p><p>JSON e CSV contêm as referências de evidência. Impressão/PDF pode ser feita pelo mecanismo local do navegador, sem conteúdo remoto.</p></body></html>");

@@ -62,7 +62,7 @@ Não confundir sucesso nos fixtures com homologação desses cenários.
 Em 2026-12-08, o build Debug e `scripts/test-all.ps1 -Integration` com PowerShell 7 terminaram
 com código 0. Resultados locais (fixtures/arquivos sintéticos; não são homologação física):
 
-- Controller: **325/325**, incluindo 48 testes de sessões, isolamento, ingestão, propostas,
+- Controller: **331/331**, incluindo 54 testes de sessões, isolamento, ingestão, propostas,
   métricas, expiração/revogação, relatórios e compatibilidade com agentes antigos.
 - Windows Agent: **90/90**, incluindo sanitização, provedores parciais, SMART, lotes, energia,
   readback, A/B/A, cancelamento, drift, journal, restart e rollback idempotente.

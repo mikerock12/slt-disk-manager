@@ -146,6 +146,7 @@ public sealed class DiagnosticsService
     public DiagnosticRun StartRun(AiDiagnosticSession session, StartDiagnosticRequest request)
     {
         RequireScope(session, DiagnosticScopes.Run); DeviceInScope(session, request.DeviceId);
+        RequireScopesForKinds(session, DiagnosticProfiles.Get(request.Profile).JobKinds);
         return CreateRun(session.Id, request, "AI");
     }
 
@@ -159,16 +160,34 @@ public sealed class DiagnosticsService
 
     public DiagnosticRun StartProcesses(AiDiagnosticSession session, ProcessSummaryRequest request)
     {
-        RequireScope(session, DiagnosticScopes.Processes); DeviceInScope(session, request.DeviceId);
+        RequireScope(session, DiagnosticScopes.Processes); RequireScope(session, DiagnosticScopes.Run); DeviceInScope(session, request.DeviceId);
+        RequireScopesForKinds(session, [DiagnosticProfile.Processes, DiagnosticProfile.Sample]);
         Controller.Ensure(request.WindowSeconds is >= 1 and <= 300, 400, "Janela de processos deve ficar entre 1 e 300 segundos.");
         return CreateRun(session.Id, new(request.DeviceId, "performance", request.WindowSeconds, 1000, ["cpu.usage.total", "memory.used.bytes"], [], 1), "AI", [DiagnosticProfile.Processes, DiagnosticProfile.Sample]);
     }
 
     public DiagnosticRun StartEvents(AiDiagnosticSession session, EventSummaryRequest request)
     {
-        RequireScope(session, DiagnosticScopes.Events); DeviceInScope(session, request.DeviceId);
+        RequireScope(session, DiagnosticScopes.Events); RequireScope(session, DiagnosticScopes.Run); DeviceInScope(session, request.DeviceId);
         Controller.Ensure(request.LookbackHours is >= 1 and <= 168, 400, "Intervalo de eventos deve ficar entre 1 e 168 horas.");
         return CreateRun(session.Id, new(request.DeviceId, "stability", 30, 2000, [], request.ApprovedChannels, request.LookbackHours), "AI", [DiagnosticProfile.Events]);
+    }
+
+    private void RequireScopesForKinds(AiDiagnosticSession session, IEnumerable<string> kinds)
+    {
+        foreach (var kind in kinds.Distinct())
+        {
+            var scope = kind switch
+            {
+                DiagnosticProfile.Inventory => DiagnosticScopes.Inventory,
+                DiagnosticProfile.Power => DiagnosticScopes.Power,
+                DiagnosticProfile.Processes => DiagnosticScopes.Processes,
+                DiagnosticProfile.Events => DiagnosticScopes.Events,
+                DiagnosticProfile.Sample or DiagnosticProfile.Gpu => DiagnosticScopes.Sensors,
+                _ => null
+            };
+            if (scope != null) RequireScope(session, scope);
+        }
     }
 
     private DiagnosticRun CreateRun(string sessionId, StartDiagnosticRequest request, string origin, string[]? forcedKinds = null)
@@ -217,8 +236,9 @@ public sealed class DiagnosticsService
     {
         var plan = job.Plan.Diagnostic ?? throw new ApiException(400, "Job de diagnóstico sem plano tipado.");
         Controller.Ensure(plan.SchemaVersion == 1 && Guid.TryParse(plan.RunId, out _) && plan.DurationSeconds is >= 1 and <= 1800 && plan.IntervalMilliseconds is >= 250 and <= 60000, 400, "Plano de diagnóstico inválido.");
-        var run = Db.Get<DiagnosticRun>("diagnostic-run", plan.RunId) ?? throw new ApiException(404, "Execução de diagnóstico não encontrada.");
-        Controller.Ensure(run.DeviceId == job.Plan.DeviceId && run.SessionId == plan.SessionId, 403, "Run não pertence ao dispositivo/sessão.");
+        var run = Db.Get<DiagnosticRun>("diagnostic-run", plan.RunId);
+        if (run == null) Controller.Ensure(plan.ProposalId != null && job.Plan.Kind is DiagnosticProfile.Apply or DiagnosticProfile.Rollback, 404, "Execução de diagnóstico não encontrada.");
+        else Controller.Ensure(run.DeviceId == job.Plan.DeviceId && run.SessionId == plan.SessionId, 403, "Run não pertence ao dispositivo/sessão.");
         if (plan.SessionId.Length > 0) Session(plan.SessionId);
         Controller.Ensure(controller.Device(job.Plan.DeviceId).Inventory?.Capabilities.Contains(job.Plan.Kind) == true, 409, "Agente não suporta o job.");
         if (job.Plan.Kind == DiagnosticProfile.Apply || job.Plan.Kind == DiagnosticProfile.Rollback)
@@ -254,15 +274,15 @@ public sealed class DiagnosticsService
     public void CompleteJob(Job job, JobResult result, string state)
     {
         if (job.Plan.Diagnostic is not { } plan) return;
-        var run = Db.Get<DiagnosticRun>("diagnostic-run", plan.RunId) ?? throw new ApiException(404, "Run do resultado não encontrado.");
-        Controller.Ensure(run.SessionId == plan.SessionId && run.DeviceId == job.Plan.DeviceId, 403, "Resultado fora do escopo.");
-        DiagnosticResult? diagnostic = null;
-        if (result.Details.Length > 0)
+        var diagnostic = ParseResult(result, plan.RunId);
+        var run = Db.Get<DiagnosticRun>("diagnostic-run", plan.RunId);
+        if (run == null)
         {
-            Controller.Ensure(result.Details.Length <= 2 * 1024 * 1024, 400, "Resultado de diagnóstico excede 2 MiB.");
-            try { diagnostic = Wire.Read<DiagnosticResult>(result.Details); } catch (JsonException e) { throw new ApiException(400, "Resultado de diagnóstico inválido: " + e.Message); }
-            Controller.Ensure(diagnostic.SchemaVersion == 1 && diagnostic.RunId == run.Id && diagnostic.Outcome is "COMPLETED" or "PARTIAL" or "UNSUPPORTED" or "PERMISSION_DENIED" or "FAILED", 400, "Resultado de diagnóstico incompatível.");
+            Controller.Ensure(plan.ProposalId != null, 404, "Run do resultado não encontrado.");
+            CompleteProposal(plan.ProposalId, job, result, diagnostic, state);
+            return;
         }
+        Controller.Ensure(run.SessionId == plan.SessionId && run.DeviceId == job.Plan.DeviceId, 403, "Resultado fora do escopo.");
         if (plan.ProposalId != null) CompleteProposal(plan.ProposalId, job, result, diagnostic, state);
         if (run.CurrentJobId != job.Id) return;
         if (!result.Success || state == "CANCELLED")
@@ -291,10 +311,25 @@ public sealed class DiagnosticsService
         Db.Put("diagnostic-run", run.Id, run); _ = QueueNext(run);
     }
 
+    private static DiagnosticResult? ParseResult(JobResult result, string runId)
+    {
+        if (result.Details.Length == 0) return null;
+        Controller.Ensure(result.Details.Length <= 2 * 1024 * 1024, 400, "Resultado de diagnóstico excede 2 MiB.");
+        DiagnosticResult? diagnostic = null;
+        try { diagnostic = Wire.Read<DiagnosticResult>(result.Details); }
+        catch (JsonException e)
+        {
+            if (result.Success) throw new ApiException(400, "Resultado de diagnóstico inválido: " + e.Message);
+            return new(1, runId, "FAILED", Warnings: [DiagnosticRedaction.Text(result.Message)], Limitations: ["O agente encerrou sem payload estruturado; nenhuma conclusão ou rollback foi presumido."]);
+        }
+        Controller.Ensure(diagnostic.SchemaVersion == 1 && diagnostic.RunId == runId && diagnostic.Outcome is "COMPLETED" or "PARTIAL" or "UNSUPPORTED" or "PERMISSION_DENIED" or "FAILED", 400, "Resultado de diagnóstico incompatível.");
+        return diagnostic;
+    }
+
     private DiagnosticRun CompleteRun(DiagnosticRun run)
     {
         var samples = Db.DiagnosticSamples(run.Id, limit: 200000);
-        var proposals = Db.All<DiagnosticProposal>("diagnostic-proposal").Where(p => p.DeviceId == run.DeviceId).ToArray();
+        var proposals = Db.All<DiagnosticProposal>("diagnostic-proposal").Where(p => p.DeviceId == run.DeviceId && p.SessionId == run.SessionId).ToArray();
         var findings = DiagnosticAnalysis.Find(run, samples, proposals);
         var partial = run.LatestResult?.Outcome is "PARTIAL" or "UNSUPPORTED" or "PERMISSION_DENIED" || run.LatestResult?.Limitations?.Length > 0;
         run = run with { State = partial ? "PARTIAL" : "COMPLETED", CompletedAtUtc = DateTimeOffset.UtcNow, Findings = findings };
