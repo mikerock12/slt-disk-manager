@@ -98,4 +98,11 @@ Comandos de operação, revogação, recuperação manual e roteiro Acer: `docs/
 - Portal: PR132 merge `a8f20ed`, Worker `647df949-b636-4586-ab86-3db3db42708c`; 70/70 testes/build/dry-run no deploy. Produção com páginas/catálogo beta.9, APIs com tamanhos/hashes exatos, dois downloads 302, privado 401 e app concorrente preservado.
 - Revisão independente final: nenhum bypass remanescente nos quatro achados corrigidos; Controller 331/331, diagnóstico 54/54.
 
-O backup privado e seu teste de restauração são registrados separadamente após a execução.
+## Backup privado verificado
+
+- Drive privado: 18 arquivos, 1.613.220.367 bytes; releitura de tamanho/SHA-256 em 18/18.
+- Fonte+histórico da `main` `2fcc4a3`: 331 arquivos restaurados com hashes iguais; bundle clonado na mesma revisão e `git fsck` sem erro.
+- Distribuição: os 11 assets oficiais, 1.484.079.163 bytes; CRC e revisões dos agentes preservados.
+- Portal `f36f5e7`: 180 fontes restauradas/hashes iguais, site gerado e manifesto; bundle clonado/fsck.
+- Nuvem: três pastas e arquivos/tamanhos confirmados no Drive autenticado; proprietário `eu`, acesso geral **Restrito** e somente o proprietário com acesso. Nenhuma permissão alterada.
+- Recibos com detalhes ficam em `artifacts/` ignorado. Este registro é posterior ao backup e não muda os snapshots `2fcc4a3`/`f36f5e7` nele documentados.
